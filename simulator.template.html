@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Let me live · Simulator</title>
+<style>
+/* garden styles */
+label{padding:3px 0} label small{margin-left:auto;color:var(--dim)}
+label input{width:92px;padding:5px 12px}
+#history{line-height:2}
+#stats{white-space:pre-line}
+#votes+div{margin:10px 0}
+#votes+div button{font-size:13px;padding:8px 13px}
+</style>
+<header><strong>let-me-live · sim</strong><button id="reset">Reset garden</button></header>
+<main>
+<div class="garden">
+<nav><button id="pip">Pip</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
+<div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
+<div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
+<div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
+<p id="result"></p>
+<div id="log" popover><button class="dismiss" popovertarget="log" aria-label="Close">×</button><h2>Journal</h2><div id="history"></div></div>
+</div>
+<div class="dock"><button id="journal" popovertarget="log">Journal</button><button class="vote-open" popovertarget="panel">Vote · <span id="clock"></span></button></div><section id="panel" popover><button class="dismiss" popovertarget="panel" aria-label="Close">×</button>
+<div class="line"><b id="round"></b></div>
+<h1>Simulate votes</h1>
+<p>Vote in three completed rounds to reveal health. Enter counts for each action. Votes take effect at the six-hour mark.</p>
+<p>Tilt left for more light or right for shade. Fertilize adds up to 12 points. Aim for 10–65% fertilizer.</p><div id="votes"></div>
+<div><button id="random">Random votes</button><button id="clear">Clear</button></div>
+<label><span>Repeat counts on skipped rounds</span><input type="checkbox" style="width:auto" id="repeat"></label>
+<p id="forecast" role="status"></p>
+<button class="primary" id="apply">End round</button>
+<p>Offline only. Both plants share the clock. Reload to start over.</p>
+</section>
+</main>
+<script type="module">
+// garden engine
+const $=id=>document.getElementById(id)
+const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[]})
+let now=0
+const pots=[pot()]
+let current=pots[0]
+const inputs={}
+for(const [key,name] of Object.entries(actions)){
+  const label=document.createElement('label')
+  label.textContent=name
+  const input=inputs[key]=document.createElement('input')
+  input.type='number'
+  input.min=0
+  input.max=999999
+  input.oninput=()=>{
+    const n=Math.min(999999,Math.max(0,Math.floor(input.valueAsNumber||0)))
+    if(input.value)input.value=n
+    current.counts[key]=n
+    forecast()
+  }
+  label.append(document.createElement('small'),input)
+  $('votes').append(label)
+}
+function forecast(){
+  const {outcome,total}=resolve(current.state,current.counts)
+  for(const [key,input] of Object.entries(inputs)){
+    input.previousElementSibling.textContent=Math.round(100*(current.counts[key]||0)/(total||1))+'%'
+  }
+  $('forecast').textContent=total+' votes · '+outcome
+}
+function advanceTime(ms){
+  now+=ms
+  for(const plant of pots){
+    while(now>=plant.start+ROUND && (!plant.state.dead || plant.round<WEEK_ROUNDS)){
+      const counts=plant.state.dead?{}:plant.counts
+      if(Object.values(counts).some(n=>n>0))plant.votesCast++
+      Object.assign(plant,nextRound(plant,counts))
+      plant.history.unshift('Round '+plant.round+' · '+plant.outcome)
+      if(plant.state.dead || !$('repeat').checked || now<plant.start+ROUND)plant.counts={}
+    }
+  }
+  render()
+}
+function render(){
+  const {state,start,round,counts,result,history}=current
+  const elapsed=now-start
+  const p=simulate(state,elapsed)
+  $('pip').classList.toggle('active',current===pots[0])
+  $('bud').classList.toggle('active',current===pots[1])
+  $('bud').disabled=!pots[0].result
+  $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
+  $('quip').textContent=remark(p,round)
+  $('day').textContent='Day '+(1+Math.floor(round/4))+(p.dead?' · Lost':'')
+  $('round').textContent='ROUND '+(round+1)
+  $('clock').textContent=p.dead?'Closed':(ROUND-elapsed)/HOUR+'h left'
+  $('health').textContent=current.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+current.votesCast+'/3 rounds'
+  showLight(p)
+  $('stats').textContent=['Water','Light','Fertilizer','Growth'].map((k,i)=>k+' '+[p.water,exposure(p),p.food,p.growth][i].toFixed(1)+'%').join('\n')
+  $('result').textContent=result?'Day 7 · '+result:'Goal at day 7 · 90% growth and 60% health'
+  $('history').innerText=history.slice(0,120).join('\n')||'Seed planted'
+  $('week').disabled=!!result
+  for(const [key,input] of Object.entries(inputs)){
+    input.value=counts[key]||0
+    input.disabled=p.dead
+  }
+  $('random').disabled=p.dead
+  forecast()
+  draw(p,now/HOUR,null)
+}
+$('hour').onclick=()=>advanceTime(HOUR)
+$('next').onclick=$('apply').onclick=()=>advanceTime(ROUND-(now-current.start)%ROUND)
+$('dayJump').onclick=()=>advanceTime(DAY)
+$('week').onclick=()=>advanceTime(current.start+(WEEK_ROUNDS-current.round)*ROUND-now)
+$('reset').onclick=()=>location.reload()
+$('pip').onclick=()=>{current=pots[0];render()}
+$('bud').onclick=()=>{current=pots[1]??=pot();render()}
+$('clear').onclick=()=>{current.counts={};render()}
+$('random').onclick=()=>{
+  for(const key in actions)current.counts[key]=Math.floor(Math.random()*101)
+  render()
+}
+render()
+</script>

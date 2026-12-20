@@ -1,0 +1,352 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Let me live · Simulator</title>
+<style>
+*{box-sizing:border-box}
+:root{--green:#234e39;--dim:#596655;--glass:#fffdf4ed;--shadow:0 6px 24px #544a3017,0 1px 3px #544a3012}
+body{margin:0;color:#233f30;font:15px system-ui,sans-serif;background:#e2e3d4}
+.scene{position:fixed;inset:0;z-index:-1;background:linear-gradient(113deg,#faf5df,#e6e7d8 48%,#b7c4b3)}
+.scene:before,.scene:after{content:'';position:absolute;inset:0}
+.scene:before{background:linear-gradient(128deg,#fff7bd,#fffbe4 65%,transparent);clip-path:polygon(0 0,29% 0,68% 76%,42% 76%);opacity:var(--beam,.55)}
+.sun{position:absolute;top:9%;left:17%;color:#805b20;font:22px Georgia,serif}
+.sun span{font:14px system-ui;vertical-align:middle}
+#tilt{font-size:13px;color:var(--dim)}
+@media(max-width:850px){.sun{top:132px;left:auto;right:4%}.sun span{font-size:12px}}
+.scene:after{top:75%;background:repeating-linear-gradient(179deg,#75563506 0 1px,transparent 2px 6px),linear-gradient(100deg,#f7e4bd,#dcc098 65%,#c5aa84);box-shadow:0 -4px 20px #77552119}
+canvas{position:absolute;z-index:1;bottom:16%;width:min(90vw,59vh,570px);left:50%;transform:translateX(-50%)}
+header,nav,.line,.controls,.dock,label{display:flex;align-items:center;gap:8px}
+header{position:fixed;inset:24px 4% auto}
+strong{font:italic bold 26px Georgia,serif;margin-right:auto;letter-spacing:-1px}
+button,input,nav,.status,.controls,dialog,section,#log{border:1px solid #ffffff99;border-radius:24px;background:var(--glass);color:inherit;font:inherit;box-shadow:var(--shadow)}
+button{padding:12px 18px;cursor:pointer;font-weight:600;transition:.18s}
+button:hover:enabled,button.active,.primary,.vote-open{background:var(--green);color:white}
+button:hover:enabled{transform:translateY(-2px)}
+button:disabled{opacity:.58;cursor:default}
+nav{position:fixed;left:50%;top:22px;transform:translateX(-50%);padding:4px;white-space:nowrap}
+nav button{background:none;box-shadow:none;border:none;padding:9px 15px}
+#day{padding:0 13px 0 6px;font-size:13px}
+.status{position:fixed;top:17%;left:4%;padding:16px 20px;line-height:1.65;font-size:14px}
+#health{font-weight:700}
+#meters,#stats{font-size:13px;color:var(--dim)}
+#meters b{margin-left:8px}
+meter{margin-left:10px;width:65px;accent-color:var(--green)}
+.dock,.controls{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap}
+.vote-open{padding:15px 26px}
+.controls{bottom:14%;padding:4px}
+.controls button{padding:8px 11px;box-shadow:none;background:transparent;border:none;font-size:13px}
+#quip,#result{position:fixed;left:50%;transform:translateX(-50%);text-align:center;width:90%;margin:0}
+#quip{top:18%;font:italic 23px Georgia}
+#result{bottom:1%;font-size:12px}
+section,dialog,#log{position:fixed;inset:auto 4% 5% auto;width:min(370px,92vw);max-height:88dvh;overflow:auto;margin:0;padding:22px;background:#fffdf5}
+dialog,#log{inset:auto auto 5% 4%}
+dialog::backdrop{background:#28372124}
+h1,h2{font:26px Georgia;margin:12px 0}
+.line,label{justify-content:space-between}
+.line,p,#history,#forecast{font-size:14px;color:var(--dim);line-height:1.55;overflow-wrap:anywhere}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0}
+#choices button{display:grid;justify-items:center;gap:3px;background-color:#e8eee1;border-radius:16px;padding:8px;font-size:14px;color:var(--green)}
+#choices button.active,#choices button:hover{background:#bcd4aa}
+svg{width:24px;stroke:currentColor}
+input{width:100%;padding:12px;border-color:#ccd2bd;box-shadow:none}
+.primary{width:100%;margin-top:10px}
+#close,.dismiss{float:right;padding:4px 10px;margin-left:8px}
+#message{margin-top:8px}
+@media(max-width:850px){
+header{top:12px}strong{font-size:22px}header button{padding:8px 12px}
+nav{top:65px;font-size:13px}
+.status{top:128px;padding:10px 14px;font-size:13px}
+#quip{top:35%;font-size:17px}
+canvas{width:min(85vw,48vh);bottom:19%}
+.controls{max-width:96%;bottom:15%;gap:0}
+.controls button{font-size:12px;padding:9px 7px}
+#result{font-size:11px}
+}
+@media(max-height:650px){#quip,#result{display:none}.controls{bottom:18%}.dock{bottom:3%}.status{top:25%;max-height:38vh;overflow:auto}canvas{bottom:20%}}
+
+label{padding:3px 0} label small{margin-left:auto;color:var(--dim)}
+label input{width:92px;padding:5px 12px}
+#history{line-height:2}
+#stats{white-space:pre-line}
+#votes+div{margin:10px 0}
+#votes+div button{font-size:13px;padding:8px 13px}
+</style>
+<header><strong>let-me-live · sim</strong><button id="reset">Reset garden</button></header>
+<main>
+<div class="garden">
+<nav><button id="pip">Pip</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
+<div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
+<div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
+<div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
+<p id="result"></p>
+<div id="log" popover><button class="dismiss" popovertarget="log" aria-label="Close">×</button><h2>Journal</h2><div id="history"></div></div>
+</div>
+<div class="dock"><button id="journal" popovertarget="log">Journal</button><button class="vote-open" popovertarget="panel">Vote · <span id="clock"></span></button></div><section id="panel" popover><button class="dismiss" popovertarget="panel" aria-label="Close">×</button>
+<div class="line"><b id="round"></b></div>
+<h1>Simulate votes</h1>
+<p>Vote in three completed rounds to reveal health. Enter counts for each action. Votes take effect at the six-hour mark.</p>
+<p>Tilt left for more light or right for shade. Fertilize adds up to 12 points. Aim for 10–65% fertilizer.</p><div id="votes"></div>
+<div><button id="random">Random votes</button><button id="clear">Clear</button></div>
+<label><span>Repeat counts on skipped rounds</span><input type="checkbox" style="width:auto" id="repeat"></label>
+<p id="forecast" role="status"></p>
+<button class="primary" id="apply">End round</button>
+<p>Offline only. Both plants share the clock. Reload to start over.</p>
+</section>
+</main>
+<script type="module">
+const HOUR = 3600000, ROUND = 6*HOUR, DAY = 4*ROUND
+const WEEK_ROUNDS = 7*DAY/ROUND
+const actions = {
+  water:'Water', drain:'Drain', brighter:'Brighten', dim:'Dim',
+  left:'Tilt left', right:'Tilt right', feed:'Fertilize', wait:'Leave it be'
+}
+const seed = {water:60, light:55, food:35, angle:0, lean:0,
+  health:100, growth:0, burn:0, age:0, dead:false}
+const clamp = n => Math.max(0, Math.min(100,n))
+
+// The window is on the left. Exposure follows the stem, not the target angle.
+function exposure(p) {
+  return clamp(p.light*(1-p.lean/200))
+}
+
+// Always integrate from the same checkpoint, in five-minute slices.
+function simulate(base, ms) {
+  const p = {...base}
+  for (let left = Math.max(0,ms); left > 0 && !p.dead; left -= 300000) {
+    const dt = Math.min(left,300000)/HOUR
+    const dry = Math.max(0,35-p.water)/35
+    const wet = Math.max(0,p.water-76)/24
+    const light=exposure(p)
+    const glare = Math.max(0,light-78)/22
+    const shade = Math.max(0,35-light)/35
+    const excess = Math.max(0,p.food-65)/35
+    const stress = dry+wet+glare+shade*0.5+excess
+    p.water = clamp(p.water-dt*(.42+.006*light))
+    p.food = clamp(p.food-dt*.12)
+    p.health = clamp(p.health+dt*(stress < .1 ? .65 : -2*stress))
+    p.growth = clamp(p.growth + dt*.7 * Math.max(0,1-stress) *
+      (p.food<10 ? .7 : 1) * p.health/100)
+    p.lean += (p.angle-p.lean)*dt/8
+    p.burn = clamp(p.burn + dt*(glare*4+excess*2-.15))
+    p.age += dt
+    p.dead = p.health <= 0
+  }
+  return p
+}
+
+function weekResult(p) {
+  return p.dead ? 'Lost before bloom' :
+    p.growth>=90 && p.health>=60 ? 'Flowered' : 'Still growing'
+}
+
+function resolve(base, counts) {
+  const p = simulate(base,ROUND)
+  const total = Object.values(counts).reduce((sum,n)=>sum+n,0)
+  if (p.dead || !total) return {p,total,outcome:p.dead?'Plant lost':'No votes · rested'}
+
+  const {water=0,drain=0,brighter=0,dim=0,left=0,right=0,feed=0}=counts
+  const changes=[]
+  for (const [field,delta,positive,negative] of [
+    ['water',18*(water-drain),'water','drain'],
+    ['food',12*feed,'feed'],
+    ['light',15*(brighter-dim),'brighter','dim'],
+    ['angle',20*(right-left),'right','left']
+  ]) {
+    const before=p[field]
+    const value=before+delta/total
+    p[field]=field==='angle'?Math.max(-40,Math.min(40,value)):clamp(value)
+    if (p[field]===before) continue
+    const amount=Math.abs(p[field]-before).toFixed(1)
+    changes.push(actions[delta>0?positive:negative]+' '+amount+(field==='angle'?'°':' pts'))
+  }
+  return {p,total,outcome:changes.join(' · ') || 'No change · rested'}
+}
+
+function remark(p,round) {
+  return p.dead?'Cause of death? Democracy.':p.water>76?'Do I look like a fish?':p.water<35?'I could drink a cloud.':exposure(p)>78?'Am I being interrogated?':p.food>65?'Easy on the protein shakes.':exposure(p)<35?'Who turned off the sky?':p.growth>=90?'I made you a flower!':['I’m rooting for us.','No pressure. Just my life.','Please vote responsibly.','Look, new leaves!'][round%4]
+}
+
+// Stored checkpoints are immutable. New optional fields inherit seed defaults.
+function nextRound(row,counts) {
+  const {p,outcome,total}=resolve(row.state,counts)
+  const round=row.round+1
+  return {
+    round, start:row.start+ROUND, state:p,
+    outcome:outcome+' · '+total+' votes',
+    result:round===WEEK_ROUNDS ? weekResult(p) : row.result
+  }
+}
+
+const c=document.querySelector('canvas').getContext('2d')
+function showLight(p){
+  document.getElementById('wall').style.setProperty('--beam',p.light/100)
+  const degrees=n=>Math.round(n)+'°'
+  document.getElementById('tilt').textContent='Lean '+degrees(p.lean)+' → '+degrees(p.angle)
+}
+
+function gradient(x,y,X,Y,...colors){
+  const g=c.createLinearGradient(x,y,X,Y)
+  colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+  return g
+}
+function oval(x,y,w,h,color,angle=0){
+  c.beginPath()
+  c.ellipse(x,y,w,h,angle,0,2*Math.PI)
+  c.fillStyle=color
+  c.fill()
+}
+function shape(path,color,width){
+  const line=new Path2D(path)
+  if(width){
+    c.lineWidth=width
+    c.strokeStyle=color
+    c.stroke(line)
+  }else{
+    c.fillStyle=color
+    c.fill(line)
+  }
+}
+function leaf(x,y,side,size,angle,p){
+  c.save()
+  c.translate(x,y)
+  c.scale(side*size,size)
+  c.rotate(angle)
+  const stressed=p.dead||p.health<55||p.water>76
+  const tip=p.dead||p.burn>35?'#99582e':stressed?'#dfbb50':'#b6cf56'
+  shape('M0 0 Q18 -38 65 -10 Q37 23 0 0',gradient(0,0,62,-10,stressed?'#775322':'#214b2b',stressed?'#ae842a':'#559536',tip))
+  shape('M0 0 Q18 -38 65 -10 Q30 -13 0 0','#fbffbd36')
+  shape('M0 0 Q30 -13 64 -10','#eaf5a797',1)
+  for(let i=1;i<=5;i++){
+    const u=i/7, X=60*u+4*u*u, Y=-26*u+16*u*u
+    for(const d of [-1,1])shape(`M${X} ${Y} q8 0 15 ${d*10*Math.sin(Math.PI*u)-2}`,'#ffffd449',.65)
+  }
+  c.restore()
+}
+function draw(p,t,action){
+  c.setTransform(2,0,0,2,0,0)
+  c.clearRect(0,0,420,480)
+  c.save()
+  c.translate(210,365)
+  c.filter='blur(7px)'
+  oval(50,86,109,12,'#59351f37')
+  c.filter='none'
+  oval(0,85,58,8,'#4f301d55')
+  const clay=gradient(-69,0,69,0,'#b25e3d','#eb9970','#d37950','#ac5638','#783a2a')
+  shape('M-65 6 L-51 80 Q0 96 51 80 L65 6Z',clay)
+  shape('M-64 12 Q0 34 64 12 L62 29 Q0 47 -62 27Z','#52220d44')
+  shape('M-71 0 L-69 21 Q0 42 69 21 L71 0Z',clay)
+  oval(0,0,71,14,'#f4ab81')
+  oval(0,0,65,11,'#8d432e')
+  oval(0,3,62,9,p.water>65?'#38241b':'#563825')
+  for(let i=0;i<45;i++)oval(Math.sin(i*13)*52,3+Math.cos(i*7)*4,1+i%3,1,i%2?'#ac825d':'#301d15')
+  const h=60+p.growth*2.35
+  const bend=p.dead?85:p.lean*1.4+Math.sin(t*1.3)*2
+  const point=u=>[bend*u*u,-h*u+(p.dead?h*.85*u*u:0)]
+  const [x,y]=point(1)
+  const stem=`M0 3 Q0 ${-h/2} ${x} ${y}`
+  shape(stem,p.dead?'#805339':'#436326',5)
+  shape(stem,'#d5e48b80',1.6)
+  const pairs=1+Math.floor(p.growth/24)
+  for(let i=0;i<pairs;i++){
+    for(const side of [-1,1]){
+      const u=.93-i*.175+side*.035
+      const droop=(100-p.health)*.01+Math.max(0,35-p.water)*.013
+      leaf(...point(u),side,(.76+i*.09+side*.07)*(1+p.growth*.003),
+        -.45+i*.17+side*.16+droop+.035*Math.sin(t+i),p)
+    }
+  }
+  if(!p.dead && p.growth>70){
+    const radius=p.growth>=90&&p.health>=60?18:4
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9
+      oval(x+radius*Math.cos(a),y+radius*Math.sin(a),radius,8,i%2?'#ec916b':'#ffbb93',a)
+    }
+    oval(x,y,9,9,'#e6a22b')
+  }
+  if(action==='water'||action==='fertilize')for(let i=0;i<18;i++)
+    oval(Math.sin(i*47)*54,-95+(t*68+i*13)%95,2,3,action==='water'?'#6eaccb':'#bc8545')
+  c.restore()
+}
+
+const $=id=>document.getElementById(id)
+const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[]})
+let now=0
+const pots=[pot()]
+let current=pots[0]
+const inputs={}
+for(const [key,name] of Object.entries(actions)){
+  const label=document.createElement('label')
+  label.textContent=name
+  const input=inputs[key]=document.createElement('input')
+  input.type='number'
+  input.min=0
+  input.max=999999
+  input.oninput=()=>{
+    const n=Math.min(999999,Math.max(0,Math.floor(input.valueAsNumber||0)))
+    if(input.value)input.value=n
+    current.counts[key]=n
+    forecast()
+  }
+  label.append(document.createElement('small'),input)
+  $('votes').append(label)
+}
+function forecast(){
+  const {outcome,total}=resolve(current.state,current.counts)
+  for(const [key,input] of Object.entries(inputs)){
+    input.previousElementSibling.textContent=Math.round(100*(current.counts[key]||0)/(total||1))+'%'
+  }
+  $('forecast').textContent=total+' votes · '+outcome
+}
+function advanceTime(ms){
+  now+=ms
+  for(const plant of pots){
+    while(now>=plant.start+ROUND && (!plant.state.dead || plant.round<WEEK_ROUNDS)){
+      const counts=plant.state.dead?{}:plant.counts
+      if(Object.values(counts).some(n=>n>0))plant.votesCast++
+      Object.assign(plant,nextRound(plant,counts))
+      plant.history.unshift('Round '+plant.round+' · '+plant.outcome)
+      if(plant.state.dead || !$('repeat').checked || now<plant.start+ROUND)plant.counts={}
+    }
+  }
+  render()
+}
+function render(){
+  const {state,start,round,counts,result,history}=current
+  const elapsed=now-start
+  const p=simulate(state,elapsed)
+  $('pip').classList.toggle('active',current===pots[0])
+  $('bud').classList.toggle('active',current===pots[1])
+  $('bud').disabled=!pots[0].result
+  $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
+  $('quip').textContent=remark(p,round)
+  $('day').textContent='Day '+(1+Math.floor(round/4))+(p.dead?' · Lost':'')
+  $('round').textContent='ROUND '+(round+1)
+  $('clock').textContent=p.dead?'Closed':(ROUND-elapsed)/HOUR+'h left'
+  $('health').textContent=current.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+current.votesCast+'/3 rounds'
+  showLight(p)
+  $('stats').textContent=['Water','Light','Fertilizer','Growth'].map((k,i)=>k+' '+[p.water,exposure(p),p.food,p.growth][i].toFixed(1)+'%').join('\n')
+  $('result').textContent=result?'Day 7 · '+result:'Goal at day 7 · 90% growth and 60% health'
+  $('history').innerText=history.slice(0,120).join('\n')||'Seed planted'
+  $('week').disabled=!!result
+  for(const [key,input] of Object.entries(inputs)){
+    input.value=counts[key]||0
+    input.disabled=p.dead
+  }
+  $('random').disabled=p.dead
+  forecast()
+  draw(p,now/HOUR,null)
+}
+$('hour').onclick=()=>advanceTime(HOUR)
+$('next').onclick=$('apply').onclick=()=>advanceTime(ROUND-(now-current.start)%ROUND)
+$('dayJump').onclick=()=>advanceTime(DAY)
+$('week').onclick=()=>advanceTime(current.start+(WEEK_ROUNDS-current.round)*ROUND-now)
+$('reset').onclick=()=>location.reload()
+$('pip').onclick=()=>{current=pots[0];render()}
+$('bud').onclick=()=>{current=pots[1]??=pot();render()}
+$('clear').onclick=()=>{current.counts={};render()}
+$('random').onclick=()=>{
+  for(const key in actions)current.counts[key]=Math.floor(Math.random()*101)
+  render()
+}
+render()
+</script>

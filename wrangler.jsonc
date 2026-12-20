@@ -1,0 +1,17 @@
+{
+  "name": "let-me-live",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "garden",
+    "database_id": "00000000-0000-0000-0000-000000000000"
+  }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "",
+    "VAPID_PUBLIC": "",
+    "CONTACT": "mailto:replace@example.com"
+  }
+}

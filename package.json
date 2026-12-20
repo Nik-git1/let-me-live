@@ -1,0 +1,15 @@
+{
+  "name": "let-me-live",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run db:migrate && wrangler dev --port 8787",
+    "db:migrate": "wrangler d1 migrations apply garden --local",
+    "db:backup": "mkdir -p backups && wrangler d1 export garden --local --output backups/garden-$(date +%Y%m%d-%H%M%S).sql",
+    "simulator": "node make-simulator.mjs",
+    "test": "node --test test/garden.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.107.0"
+  }
+}

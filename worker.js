@@ -1,0 +1,76 @@
+import {actions,ROUND,simulate} from './public/simulation.js'
+import {validEndpoint,sendReminders} from './push.js'
+import {advance,history,latest,query,start,totals} from './server/garden.js'
+
+const localHost = host=>['localhost','127.0.0.1','[::1]'].includes(host)
+async function verify(env,token,host) {
+  if (localHost(host) && !env.TURNSTILE_SECRET) return true
+  if (!token || !env.TURNSTILE_SECRET) return false
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
+    method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:token})
+  })
+  const check = await r.json()
+  return check.success && check.hostname===host
+}
+
+export default {
+  async scheduled(event,env) {
+    const now = Date.now()
+    for (const id of [1,2]) await advance(env.DB,id,now)
+    await sendReminders(env,now)
+  },
+  async fetch(req,env) {
+    const {pathname,searchParams,hostname,origin} = new URL(req.url)
+    const db = env.DB, id = searchParams.get('plant')==='2'?2:1
+    const cookie = req.headers.get('Cookie')?.match(/(?:^|; *)garden=([a-f0-9-]{36})(?:;|$)/)?.[1]
+    const voter = cookie || crypto.randomUUID()
+    const headers = {'Cache-Control':'private,no-store'}
+    if (!cookie) headers['Set-Cookie']='garden='+voter+'; Max-Age=31536000; HttpOnly; SameSite=Strict; Path=/'+(localHost(hostname)?'':'; Secure')
+    const reply = (data,status=200)=>Response.json(data,{headers,status})
+    const error = (message,status=400)=>reply({error:message},status)
+    const post = req.method==='POST'
+    if (post && (!cookie || req.headers.get('Origin')!==origin ||
+      req.headers.get('Content-Type')!=='application/json')) return error('Refresh before voting.',403)
+    if (pathname==='/api/plant' && !post && id===1 && !await latest(db,1)) await start(db,1,Date.now())
+    if (pathname==='/api/plant2' && post) {
+      const first = await advance(db,1,Date.now())
+      if (!first?.result) return error('Unlocks after day seven.',403)
+      await start(db,2,Date.now())
+      return reply({ok:true})
+    }
+    const row = await advance(db,id,Date.now())
+    if (!row) return error('Plant unavailable.',404)
+    const {round,state}=row
+    const end = row.start+ROUND
+    const mine = await query(db,'SELECT action FROM votes WHERE plant=? AND round=? AND voter=?',id,round,voter).first()
+    const push = env.VAPID_PRIVATE && env.VAPID_PUBLIC
+    if (pathname==='/api/plant' && !post) {
+      const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
+      const counts = await totals(db,id,round)
+      const {results:reasons}=await query(db,
+        "SELECT action,reason FROM votes WHERE plant=? AND round=? AND reason<>'' ORDER BY rowid DESC LIMIT 8",id,round).all()
+      const second = id===2 || !!await latest(db,2)
+      return reply({...row,now:Date.now(),end,counts,votesCast,reasons,mine:mine?.action,second,
+        siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
+    }
+    if (pathname==='/api/history' && !post) return reply(await history(db,id))
+    if (!post || !['/api/vote','/api/remind'].includes(pathname)) return error('Not found',404)
+    if (Number(req.headers.get('Content-Length'))>5000) return error('Too long')
+    const body = await req.json().catch(()=>null)
+    if (body?.round!==round || simulate(state,Date.now()-row.start).dead) return error('Round closed. Refresh the garden.',409)
+    if (pathname==='/api/remind') {
+      if (!push || !mine || !validEndpoint(body.endpoint)) return error('Push unavailable for this browser.')
+      await query(db,'INSERT OR IGNORE INTO reminders (endpoint,due) VALUES(?,?)',body.endpoint,end).run()
+      return reply({ok:true})
+    }
+    if (mine) return error('Already voted.',409)
+    if (!Object.hasOwn(actions,body.action) || typeof body.action!=='string') return error('Unknown action')
+    const reason = String(body.reason||'').normalize('NFKC').trim()
+    if (reason.length>100 || /https?:|www\.|[<>]|\b(fuck\w*|shit\w*|asshole|bitch|chutiya|madarchod|bhenchod|bhosdi\w*)\b/i.test(reason))
+      return error('Please keep it friendly, under 100 characters and link-free.')
+    if (!await verify(env,body.token,hostname)) return error('Verification failed. Try again.',403)
+    const saved = await query(db,`INSERT OR IGNORE INTO votes (plant,round,voter,action,reason)
+      SELECT ?,?,?,?,? WHERE unixepoch() < ?`,id,round,voter,body.action,reason,end/1000).run()
+    return saved.meta.changes ? reply({ok:true}) : error('Round closed or already voted.',409)
+  }
+}

@@ -1,0 +1,60 @@
+*{box-sizing:border-box}
+:root{--green:#234e39;--dim:#596655;--glass:#fffdf4ed;--shadow:0 6px 24px #544a3017,0 1px 3px #544a3012}
+body{margin:0;color:#233f30;font:15px system-ui,sans-serif;background:#e2e3d4}
+.scene{position:fixed;inset:0;z-index:-1;background:linear-gradient(113deg,#faf5df,#e6e7d8 48%,#b7c4b3)}
+.scene:before,.scene:after{content:'';position:absolute;inset:0}
+.scene:before{background:linear-gradient(128deg,#fff7bd,#fffbe4 65%,transparent);clip-path:polygon(0 0,29% 0,68% 76%,42% 76%);opacity:var(--beam,.55)}
+.sun{position:absolute;top:9%;left:17%;color:#805b20;font:22px Georgia,serif}
+.sun span{font:14px system-ui;vertical-align:middle}
+#tilt{font-size:13px;color:var(--dim)}
+@media(max-width:850px){.sun{top:132px;left:auto;right:4%}.sun span{font-size:12px}}
+.scene:after{top:75%;background:repeating-linear-gradient(179deg,#75563506 0 1px,transparent 2px 6px),linear-gradient(100deg,#f7e4bd,#dcc098 65%,#c5aa84);box-shadow:0 -4px 20px #77552119}
+canvas{position:absolute;z-index:1;bottom:16%;width:min(90vw,59vh,570px);left:50%;transform:translateX(-50%)}
+header,nav,.line,.controls,.dock,label{display:flex;align-items:center;gap:8px}
+header{position:fixed;inset:24px 4% auto}
+strong{font:italic bold 26px Georgia,serif;margin-right:auto;letter-spacing:-1px}
+button,input,nav,.status,.controls,dialog,section,#log{border:1px solid #ffffff99;border-radius:24px;background:var(--glass);color:inherit;font:inherit;box-shadow:var(--shadow)}
+button{padding:12px 18px;cursor:pointer;font-weight:600;transition:.18s}
+button:hover:enabled,button.active,.primary,.vote-open{background:var(--green);color:white}
+button:hover:enabled{transform:translateY(-2px)}
+button:disabled{opacity:.58;cursor:default}
+nav{position:fixed;left:50%;top:22px;transform:translateX(-50%);padding:4px;white-space:nowrap}
+nav button{background:none;box-shadow:none;border:none;padding:9px 15px}
+#day{padding:0 13px 0 6px;font-size:13px}
+.status{position:fixed;top:17%;left:4%;padding:16px 20px;line-height:1.65;font-size:14px}
+#health{font-weight:700}
+#meters,#stats{font-size:13px;color:var(--dim)}
+#meters b{margin-left:8px}
+meter{margin-left:10px;width:65px;accent-color:var(--green)}
+.dock,.controls{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap}
+.vote-open{padding:15px 26px}
+.controls{bottom:14%;padding:4px}
+.controls button{padding:8px 11px;box-shadow:none;background:transparent;border:none;font-size:13px}
+#quip,#result{position:fixed;left:50%;transform:translateX(-50%);text-align:center;width:90%;margin:0}
+#quip{top:18%;font:italic 23px Georgia}
+#result{bottom:1%;font-size:12px}
+section,dialog,#log{position:fixed;inset:auto 4% 5% auto;width:min(370px,92vw);max-height:88dvh;overflow:auto;margin:0;padding:22px;background:#fffdf5}
+dialog,#log{inset:auto auto 5% 4%}
+dialog::backdrop{background:#28372124}
+h1,h2{font:26px Georgia;margin:12px 0}
+.line,label{justify-content:space-between}
+.line,p,#history,#forecast{font-size:14px;color:var(--dim);line-height:1.55;overflow-wrap:anywhere}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0}
+#choices button{display:grid;justify-items:center;gap:3px;background-color:#e8eee1;border-radius:16px;padding:8px;font-size:14px;color:var(--green)}
+#choices button.active,#choices button:hover{background:#bcd4aa}
+svg{width:24px;stroke:currentColor}
+input{width:100%;padding:12px;border-color:#ccd2bd;box-shadow:none}
+.primary{width:100%;margin-top:10px}
+#close,.dismiss{float:right;padding:4px 10px;margin-left:8px}
+#message{margin-top:8px}
+@media(max-width:850px){
+header{top:12px}strong{font-size:22px}header button{padding:8px 12px}
+nav{top:65px;font-size:13px}
+.status{top:128px;padding:10px 14px;font-size:13px}
+#quip{top:35%;font-size:17px}
+canvas{width:min(85vw,48vh);bottom:19%}
+.controls{max-width:96%;bottom:15%;gap:0}
+.controls button{font-size:12px;padding:9px 7px}
+#result{font-size:11px}
+}
+@media(max-height:650px){#quip,#result{display:none}.controls{bottom:18%}.dock{bottom:3%}.status{top:25%;max-height:38vh;overflow:auto}canvas{bottom:20%}}
