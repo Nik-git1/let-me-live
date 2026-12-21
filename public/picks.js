@@ -41,13 +41,24 @@ export function selectComments(rows){
   }
   for(const item of candidates){
     if(!picks.some(p=>p.action===item.action))picks.push(item)
-    if(picks.length===3)return picks
+    if(picks.length===3)break
   }
-  return [...picks,...candidates.filter(item=>!picks.includes(item))].slice(0,3)
+  return [...picks,...candidates.filter(item=>!picks.includes(item))].slice(0,6)
 }
 
-let dismissed
-export function renderBoard(message,rows,revision=message){
+export function rotateOne(shown,pool,pinned,random=Math.random){
+  const waiting=pool.filter(item=>!shown.some(row=>row.reason===item.reason))
+  if(!waiting.length)return shown
+  const offset=pinned?1:0
+  const stale=shown.findIndex((row,i)=>i>=offset&&!pool.some(item=>item.reason===row.reason))
+  const slot=stale>=0?stale:offset+Math.floor(random()*(shown.length-offset))
+  const next=shown.slice()
+  next[slot]=waiting[Math.floor(random()*waiting.length)]
+  return next
+}
+
+let dismissed,scope,pool=[],shown=[],timer,first
+export function renderBoard(message,rows,revision=message,context='demo',pinned=false){
   const notice=document.getElementById('announcement')
   notice.hidden=!message||revision===dismissed
   notice.querySelector('span').textContent=message
@@ -56,13 +67,16 @@ export function renderBoard(message,rows,revision=message){
     notice.hidden=true
   }
   const board=document.getElementById('board')
-  const key=JSON.stringify(rows)
-  if(board.dataset.key===key)return
-  board.dataset.key=key
-  board.replaceChildren()
-  // Use different vertical lanes so two quotes cannot occupy the same spot.
-  const first=Math.random()<.5?'left':'right'
-  rows.slice(0,3).forEach((row,i)=>{
+  pool=rows
+  if(scope!==context||pool.length<shown.length||!pool.length){
+    scope=context
+    clearTimeout(timer)
+    timer=null
+    shown=[]
+    board.replaceChildren()
+    first=Math.random()<.5?'left':'right'
+  }
+  function paint(row,i){
     const quote=document.createElement('span')
     quote.textContent='“'+row.reason+'”'
     const author=document.createElement('bdi')
@@ -79,6 +93,26 @@ export function renderBoard(message,rows,revision=message){
     quote.style[i===1?(first==='left'?'right':'left'):first]=Math.random()*8+'%'
     quote.style.top=(i*35+Math.random()*6)+'%'
     quote.style.animationDelay=-Math.random()*6+'s'
-    board.append(quote)
-  })
+    const previous=board.children[i]
+    if(previous)previous.replaceWith(quote)
+    else board.append(quote)
+  }
+  // Fill empty positions immediately. Polling never restarts a visible quote.
+  for(const row of pool){
+    if(shown.length===3)break
+    if(shown.some(item=>item.reason===row.reason))continue
+    paint(row,shown.length)
+    shown.push(row)
+  }
+  function schedule(){
+    if(timer||shown.length<3||!pool.some(item=>!shown.some(row=>row.reason===item.reason)))return
+    timer=setTimeout(()=>{
+      timer=null
+      const next=rotateOne(shown,pool,pinned)
+      next.forEach((row,i)=>{if(row!==shown[i])paint(row,i)})
+      shown=next
+      schedule()
+    },20000+Math.random()*10000)
+  }
+  schedule()
 }

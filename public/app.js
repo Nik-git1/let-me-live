@@ -44,7 +44,7 @@ function ballot(){
 function renderComments(){
   const rows=data.reasons.filter(row=>row.reason!==data.myReason)
   if(data.myReason)rows.unshift({reason:data.myReason,action:data.mine,...data.myIdentity})
-  renderBoard(data.message,rows.slice(0,3),data.revision)
+  renderBoard(data.message,rows,data.revision,[id,data.round,data.start,data.myReason].join(':'),!!data.myReason)
 }
 let voting=false,refreshing=false
 async function refreshSummary(){
@@ -162,7 +162,7 @@ $('#journal').onclick=async()=>{
     if(!current)return
     const list=await api('history')
     if(data!==current||dialog.open)return
-    $('h2').textContent=(id===1?'Pip':'Bud')+'’s journal'
+    $('h2').textContent=(id===1?'Poplu':'Bud')+'’s journal'
     const replay=el('button','Replay growth')
     const elapsed=Math.max(0,Date.now()+offset-data.start)
     if(!list.length||list.length===1&&elapsed<1000){

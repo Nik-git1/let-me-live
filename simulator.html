@@ -130,7 +130,7 @@ label input{width:92px;padding:5px 12px}
 <aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
 <div id="board" aria-label="Garden comments"></div>
 <div class="garden">
-<nav><button id="pip">Pip</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
+<nav><button id="poplu">Poplu</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
 <div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
 <div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
 <div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
@@ -154,7 +154,7 @@ label input{width:92px;padding:5px 12px}
 <h2>Owner preview</h2>
 <p>Offline samples only. Changes appear immediately.</p>
 <label for="notice">Announcement</label>
-<input id="notice" maxlength="160" value="Pip made it through the night! Thanks for keeping the soil damp.">
+<input id="notice" maxlength="160" value="Poplu made it through the night! Thanks for keeping the soil damp.">
 <label for="voice">Plant message</label>
 <input id="voice" maxlength="80" placeholder="Leave blank for automatic messages">
 <p>Comments appear automatically. Reset garden clears this offline preview.</p>
@@ -377,13 +377,24 @@ function selectComments(rows){
   }
   for(const item of candidates){
     if(!picks.some(p=>p.action===item.action))picks.push(item)
-    if(picks.length===3)return picks
+    if(picks.length===3)break
   }
-  return [...picks,...candidates.filter(item=>!picks.includes(item))].slice(0,3)
+  return [...picks,...candidates.filter(item=>!picks.includes(item))].slice(0,6)
 }
 
-let dismissed
-function renderBoard(message,rows,revision=message){
+function rotateOne(shown,pool,pinned,random=Math.random){
+  const waiting=pool.filter(item=>!shown.some(row=>row.reason===item.reason))
+  if(!waiting.length)return shown
+  const offset=pinned?1:0
+  const stale=shown.findIndex((row,i)=>i>=offset&&!pool.some(item=>item.reason===row.reason))
+  const slot=stale>=0?stale:offset+Math.floor(random()*(shown.length-offset))
+  const next=shown.slice()
+  next[slot]=waiting[Math.floor(random()*waiting.length)]
+  return next
+}
+
+let dismissed,scope,pool=[],shown=[],timer,first
+function renderBoard(message,rows,revision=message,context='demo',pinned=false){
   const notice=document.getElementById('announcement')
   notice.hidden=!message||revision===dismissed
   notice.querySelector('span').textContent=message
@@ -392,13 +403,16 @@ function renderBoard(message,rows,revision=message){
     notice.hidden=true
   }
   const board=document.getElementById('board')
-  const key=JSON.stringify(rows)
-  if(board.dataset.key===key)return
-  board.dataset.key=key
-  board.replaceChildren()
-  // Use different vertical lanes so two quotes cannot occupy the same spot.
-  const first=Math.random()<.5?'left':'right'
-  rows.slice(0,3).forEach((row,i)=>{
+  pool=rows
+  if(scope!==context||pool.length<shown.length||!pool.length){
+    scope=context
+    clearTimeout(timer)
+    timer=null
+    shown=[]
+    board.replaceChildren()
+    first=Math.random()<.5?'left':'right'
+  }
+  function paint(row,i){
     const quote=document.createElement('span')
     quote.textContent='“'+row.reason+'”'
     const author=document.createElement('bdi')
@@ -415,8 +429,28 @@ function renderBoard(message,rows,revision=message){
     quote.style[i===1?(first==='left'?'right':'left'):first]=Math.random()*8+'%'
     quote.style.top=(i*35+Math.random()*6)+'%'
     quote.style.animationDelay=-Math.random()*6+'s'
-    board.append(quote)
-  })
+    const previous=board.children[i]
+    if(previous)previous.replaceWith(quote)
+    else board.append(quote)
+  }
+  // Fill empty positions immediately. Polling never restarts a visible quote.
+  for(const row of pool){
+    if(shown.length===3)break
+    if(shown.some(item=>item.reason===row.reason))continue
+    paint(row,shown.length)
+    shown.push(row)
+  }
+  function schedule(){
+    if(timer||shown.length<3||!pool.some(item=>!shown.some(row=>row.reason===item.reason)))return
+    timer=setTimeout(()=>{
+      timer=null
+      const next=rotateOne(shown,pool,pinned)
+      next.forEach((row,i)=>{if(row!==shown[i])paint(row,i)})
+      shown=next
+      schedule()
+    },20000+Math.random()*10000)
+  }
+  schedule()
 }
 
 
@@ -536,7 +570,7 @@ function render(){
   const {state,start,round,counts,result,history}=current
   const elapsed=now-start
   const p=simulate(state,elapsed)
-  $('pip').classList.toggle('active',current===pots[0])
+  $('poplu').classList.toggle('active',current===pots[0])
   $('bud').classList.toggle('active',current===pots[1])
   $('bud').disabled=!pots[0].result
   $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
@@ -565,7 +599,7 @@ $('next').onclick=$('apply').onclick=()=>advanceTime(ROUND-(now-current.start)%R
 $('dayJump').onclick=()=>advanceTime(DAY)
 $('week').onclick=()=>advanceTime(current.start+(WEEK_ROUNDS-current.round)*ROUND-now)
 $('reset').onclick=()=>location.reload()
-$('pip').onclick=()=>{current=pots[0];render()}
+$('poplu').onclick=()=>{current=pots[0];render()}
 $('bud').onclick=()=>{current=pots[1]??=pot();render()}
 $('clear').onclick=()=>{current.counts={};render()}
 $('random').onclick=()=>{
@@ -573,11 +607,11 @@ $('random').onclick=()=>{
   render()
 }
 const samples=[
-  ['water','One sip for Pip, please.'],
+  ['water','One sip for Poplu, please.'],
   ['left','That little leaf is reaching for the window.'],
   ['wait','Let the roots do their thing.'],
   ['feed','Breakfast for our tiny roommate!'],
-  ['water','One sip for Pip, please.'],
+  ['water','One sip for Poplu, please.'],
   ['dim','Visit www.spam.example']
 ].map(([action,reason])=>({action,reason}))
 $('play').onclick=()=>{

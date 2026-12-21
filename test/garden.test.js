@@ -102,7 +102,7 @@ test('announcement and filtered automatic picks respect owner controls',async t=
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   const get=()=>worker.fetch(new Request('https://example.org/api/plant'),{DB}).then(r=>r.json())
-  const note="Pip's day! 🌱; keep growing"
+  const note="Poplu's day! 🌱; keep growing"
   sql.exec(settings('announce '+note))
   for(const [i,text] of ['Water please','water please','Visit spam.example','Time to rest','Feed the plant','spammmmmmmm'].entries())
     sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'wait',?)").run(String(i),text)
@@ -163,9 +163,9 @@ test('cached picks expire, recent list stays short and moderation invalidates it
   assert.deepEqual(await comments(DB,1,0),[])
   sql.exec('UPDATE round_comments SET expires=0')
   const list=await comments(DB,1,0)
-  assert.equal(list.length,3)
+  assert.equal(list.length,6)
   assert.equal(list[0].reason,'Garden note 30')
-  assert.equal(list.at(-1).reason,'Garden note 28')
+  assert.equal(list.at(-1).reason,'Garden note 25')
   sql.exec("INSERT INTO comment_choices VALUES(1,0,'30','hidden')")
   assert.ok(!(await comments(DB,1,0)).some(r=>r.reason==='Garden note 30'))
   assert.equal((await comments(DB,1,0))[0].reason,'Garden note 29')
@@ -215,14 +215,14 @@ test('display name is optional, filtered and does not change voter identity',asy
   const cookie=first.headers.get('set-cookie').split(';')[0]
   const vote=(name)=>worker.fetch(new Request(origin+'/api/vote',{
     method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},
-    body:JSON.stringify({round:0,action:'water',reason:'Pip is thirsty',name})
+    body:JSON.stringify({round:0,action:'water',reason:'Poplu is thirsty',name})
   }),{DB})
   assert.equal((await vote('bhenchod')).status,400)
   assert.equal((await vote('निक')).status,200)
   assert.equal((await vote('Other')).status,409)
   sql.exec(settings('refresh'))
   const [row]=await comments(DB,1,0)
-  assert.deepEqual(row,{name:'निक',reason:'Pip is thirsty',action:'water',choice:'auto'})
+  assert.deepEqual(row,{name:'निक',reason:'Poplu is thirsty',action:'water',choice:'auto'})
 })
 
 test('fast mode refreshes the cached list and shared count on the very next read',async t=>{
@@ -240,4 +240,13 @@ test('fast mode refreshes the cached list and shared count on the very next read
   assert.equal((await get('plant')).pollMs,300000)
   sql.exec(settings('speed fast'))
   assert.equal((await get('plant')).pollMs,5000)
+})
+
+import {rotateOne} from '../public/picks.js'
+test('rotation keeps the voter pinned and changes only one bubble',()=>{
+  const pool=['mine','first','second','third','fourth'].map(reason=>({reason}))
+  const shown=pool.slice(0,3)
+  assert.equal(rotateOne(shown,shown,true),shown)
+  assert.deepEqual(rotateOne(shown,pool,true,()=>0),[pool[0],pool[3],pool[2]])
+  assert.deepEqual(rotateOne(shown,pool,true,()=>0.99),[pool[0],pool[1],pool[4]])
 })
