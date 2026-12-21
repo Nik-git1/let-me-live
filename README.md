@@ -30,7 +30,7 @@ Vote once and refresh. The same browser should show the recorded choice. A priva
 
 2. On Cloudflare, enable your Workers subdomain if needed. Create a **Managed** Turnstile widget for the hostname `let-me-live.YOUR-SUBDOMAIN.workers.dev` without https or a path. If you change the Worker name, use the matching hostname. Copy its public site key into TURNSTILE_SITE_KEY. Keep the secret separate.
 
-3. Optional one-shot Web Push. Run `node keys.mjs` once privately. Set VAPID_PUBLIC in wrangler.jsonc and replace CONTACT with your real mailto address. Save the full one-line VAPID_PRIVATE JSON in a password manager. Never put it in Git. If you skip push, leave its fields empty and omit the VAPID_PRIVATE command below.
+3. One-shot Web Push is configured on the production Worker. Keep the existing VAPID_PUBLIC and VAPID_PRIVATE secrets on redeploys. Changing the pair invalidates existing subscriptions. For a new installation only, generate a pair privately with `node keys.mjs`, store both values securely, and set CONTACT to your site's HTTPS URL. Never put the private JWK in Git.
 
 4. Initialize the remote database and publish. Run each secret command separately and paste its value at the prompt.
 
@@ -38,6 +38,7 @@ Vote once and refresh. The same browser should show the recorded choice. A priva
    npx wrangler d1 migrations apply garden --remote
    npx wrangler deploy
    npx wrangler secret put TURNSTILE_SECRET
+   npx wrangler secret put VAPID_PUBLIC
    npx wrangler secret put VAPID_PRIVATE
    ```
 

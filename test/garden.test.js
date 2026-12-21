@@ -254,3 +254,52 @@ test('rotation keeps the voter pinned and changes only one bubble',()=>{
   assert.deepEqual(rotateOne(shown,pool,true,()=>0),[pool[0],pool[3],pool[2]])
   assert.deepEqual(rotateOne(shown,pool,true,()=>0.99),[pool[0],pool[1],pool[4]])
 })
+
+test('previous round lists moderated comments separately from the complete vote tally',async t=>{
+  const {sql,DB}=database(t)
+  for(const migration of migrations)sql.exec(migration)
+  sql.prepare("INSERT INTO checkpoints VALUES(1,1,?,?,'Round one',NULL)").run(Date.now(),JSON.stringify(seed))
+  sql.exec(`INSERT INTO votes(plant,round,voter,action,reason,display_name) VALUES
+    (1,0,'a','water','Nice leaves','Mira'),(1,0,'b','feed','hidden note','Jay'),
+    (1,0,'c','water','https://spam.example',''),(1,1,'d','dim','current',''),
+    (2,0,'e','wait','another plant','');
+    INSERT INTO comment_choices VALUES(1,0,'b','hidden')`)
+  const get=path=>worker.fetch(new Request('https://localhost/api/'+path),{DB})
+  assert.deepEqual((await (await get('plant')).json()).previousCounts,{water:2,feed:1})
+  assert.deepEqual(await (await get('previous?round=1')).json(),{
+    comments:[{name:'Mira',action:'water',reason:'Nice leaves'}],next:null})
+  assert.equal((await get('previous?round=0')).status,409)
+  const add=sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'wait','hello')")
+  for(let i=0;i<20;i++)add.run('extra'+i)
+  const first=await (await get('previous?round=1')).json()
+  assert.equal(first.comments.length,20)
+  const last=await (await get('previous?round=1&before='+first.next)).json()
+  assert.equal(last.comments[0].name,'Mira')
+  assert.equal(last.next,null)
+})
+
+test('one-time reminder requires a vote and sends once after round close',async t=>{
+  const {sql,DB}=database(t)
+  for(const migration of migrations)sql.exec(migration)
+  const {sendReminders}=await import('../push.js')
+  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+  const env={DB,VAPID_PRIVATE:JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey)),
+    VAPID_PUBLIC:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url'),CONTACT:'https://localhost/'}
+  const voter=crypto.randomUUID(),start=Date.now(),endpoint='https://fcm.googleapis.com/fcm/send/test'
+  sql.prepare("INSERT INTO checkpoints VALUES(1,0,?,?,'Start',NULL)").run(start,JSON.stringify(seed))
+  const remind=()=>worker.fetch(new Request('https://localhost/api/remind',{method:'POST',
+    headers:{Cookie:'garden='+voter,Origin:'https://localhost','Content-Type':'application/json'},
+    body:JSON.stringify({round:0,endpoint})}),env)
+  assert.equal((await remind()).status,400)
+  sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'water','')").run(voter)
+  assert.equal((await remind()).status,200)
+  assert.equal((await remind()).status,200)
+  const mock=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:201}))
+  await sendReminders(env,start)
+  assert.equal(mock.mock.callCount(),0)
+  await sendReminders(env,start+ROUND)
+  await sendReminders(env,start+ROUND+300000)
+  assert.equal(mock.mock.callCount(),1)
+  assert.equal(mock.mock.calls[0].arguments[0],endpoint)
+  assert.equal(sql.prepare('SELECT count(*) n FROM reminders').get().n,0)
+})

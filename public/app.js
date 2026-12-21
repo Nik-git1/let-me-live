@@ -95,7 +95,7 @@ async function load(plant=id){
     $('#two').hidden=!data.second&&!data.result
     $('#two').textContent=data.second?'Bud':'Plant a second seed'
     $('#round').textContent='ROUND '+(data.round+1)
-    ballot();challenge();tick()
+    renderRecap();ballot();challenge();tick()
   }catch(err){if(data)ballot();msg(err.message);updateAfter=Date.now()+10000}
   finally{loading=false}
 }
@@ -138,7 +138,7 @@ function tick(){
     const value=Math.round([p.water,exposure(p),p.food][i])
     return '<div><span>'+name+'<b>'+value+'%</b></span><meter aria-label="'+name+'" max="100" value="'+value+'" style="--c:'+['#80caff','#ffcb74','#a9e389'][i]+'"></meter></div>'
   }).join('')
-  $('#result').textContent=(data.result?'Day 7 · '+data.result+'    /    ':'')+'Last event · '+data.outcome
+
   if(p.dead){$('h1').textContent='Rest in peat';$('form').hidden=true;$('#after').hidden=true;for(const b of Object.values(buttons))b.disabled=true}
 }
 function frame(t){
@@ -191,5 +191,70 @@ $('#remind').onclick=async()=>{
     $('#remind').disabled=true;$('#remind').textContent='Reminder set';msg('One notification when the next round opens.')
   }catch(e){msg(e.message)}
 }
+const welcome=$('#welcome')
+const rulesKey='poplu.rules.v1'
+let firstVisit=true
+try{firstVisit=!localStorage.getItem(rulesKey)}catch{}
+if(firstVisit){
+  welcome.querySelector('button').onclick=()=>welcome.close()
+  welcome.addEventListener('close',()=>{
+    try{localStorage.setItem(rulesKey,'seen')}catch{}
+  },{once:true})
+  welcome.showModal()
+}
+const recap=$('#past'), more=$('#morePast')
+let recapRequest=0
+function renderRecap(){
+  const footer=$('#result'), tab=$('#pastTab')
+  footer.hidden=tab.hidden=!data.round
+  if(!data.round)return
+  const votes=Object.entries(data.previousCounts||{}).sort((a,b)=>b[1]-a[1])
+  const total=votes.reduce((sum,[,n])=>sum+n,0)
+  const label='Round '+data.round
+  const count=total+' vote'+(total===1?'':'s')
+  tab.textContent='💬 '+label+' comments'
+  $('#pastTitle').textContent=label
+  $('#pastSummary').textContent=count+' · Comments'
+  footer.replaceChildren(el('b',(data.result?'Day 7 · '+data.result+' / ':'')+label+' · '+count))
+  $('#allVotes').replaceChildren()
+  for(const [rank,[key,n]] of votes.entries()){
+    const share=actions[key]+' '+Math.round(n*100/total)+'%'
+    if(rank<3)footer.append(el('span',share))
+    $('#allVotes').append(el('span',share))
+  }
+  if(recap.matches(':popover-open'))loadPrevious()
+}
+recap.addEventListener('toggle',e=>{
+  if(e.newState==='open')loadPrevious()
+  else recapRequest++
+})
+async function loadPrevious(before){
+  const request=++recapRequest, list=$('#pastList'), status=$('#pastStatus')
+  if(!before)list.replaceChildren()
+  more.hidden=true
+  status.textContent='Loading comments…'
+  try{
+    const page=await api('previous',null,id,'&round='+data.round+(before?'&before='+before:''))
+    if(request!==recapRequest)return
+    for(const {name,action,reason} of page.comments){
+      const item=el('article',''), badge=el('span','')
+      badge.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="'+paths[action]+'"/></svg>'
+      badge.append(actions[action])
+      item.append(badge,el('b',name||'Anonymous'),el('p',reason))
+      list.append(item)
+    }
+    status.textContent=list.childElementCount||page.next?'':'No comments this round.'
+    more.hidden=!page.next
+    more.textContent='Show more'
+    more.onclick=()=>loadPrevious(page.next)
+  }catch{
+    if(request!==recapRequest)return
+    status.textContent='Couldn’t load comments.'
+    more.hidden=false
+    more.textContent='Retry'
+    more.onclick=()=>loadPrevious(before)
+  }
+}
+
 load();setInterval(tick,1000);requestAnimationFrame(frame)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})

@@ -3,6 +3,13 @@
   "main": "worker.js",
   "workers_dev": true,
   "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "compatibility_date": "2026-06-01",
   "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
   "d1_databases": [{
@@ -13,7 +20,6 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAG6IUDDtbEM1yKdO",
-    "VAPID_PUBLIC": "",
-    "CONTACT": "mailto:replace@example.com"
+    "CONTACT": "https://let-me-live.prettypleasee.workers.dev/"
   }
 }

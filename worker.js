@@ -44,6 +44,19 @@ export default {
     if (!row) return error('Plant unavailable.',404)
     const {round,state}=row
     const end = row.start+ROUND
+    if(req.method==='GET' && pathname==='/api/previous'){
+      if(!round || searchParams.get('round')!==String(round))return error('Round changed. Refresh the garden.',409)
+      const before=Number(searchParams.get('before') || Number.MAX_SAFE_INTEGER)
+      if(!Number.isSafeInteger(before)||before<1)return error('Invalid page')
+      const {results}=await query(db,`SELECT v.rowid cursor,v.action,v.display_name name,v.reason
+        FROM votes v LEFT JOIN comment_choices USING(plant,round,voter)
+        WHERE v.plant=? AND v.round=? AND v.rowid<? AND v.reason<>'' AND (choice IS NULL OR choice!='hidden')
+        ORDER BY v.rowid DESC LIMIT 21`,id,round-1,before).all()
+      const comments=results.slice(0,20).map(v=>({
+        name:displayName(v.name),action:v.action,reason:cleanComment(v.reason)
+      })).filter(v=>v.reason)
+      return reply({comments,next:results.length>20?results[19].cursor:null})
+    }
     const mine = await query(db,`SELECT v.rowid vote_id,action,display_name AS name,
       CASE WHEN choice='hidden' THEN '' ELSE reason END reason
       FROM votes v LEFT JOIN comment_choices USING(plant,round,voter)
@@ -58,7 +71,8 @@ export default {
       if(pathname==='/api/comments')return reply(summary)
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
       const second = id===2 || !!await latest(db,2)
-      return reply({...row,now:Date.now(),end,...summary,votesCast,second,
+      const previous=round ? await query(db,'SELECT live FROM round_counts WHERE plant=? AND round=?',id,round-1).first() : null
+      return reply({...row,previousCounts:JSON.parse(previous?.live||'{}'),now:Date.now(),end,...summary,votesCast,second,
         siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
     }
     if (pathname==='/api/history' && !post) return reply(await history(db,id))

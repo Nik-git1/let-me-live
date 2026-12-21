@@ -19,7 +19,17 @@
 <canvas width="840" height="960" aria-label="Your plant"></canvas>
 <div id="quip"></div>
 </div>
-<div class="status"><div id="tilt"></div><div id="health"></div><div id="meters"></div></div><p id="result"></p>
+<div class="status"><div id="tilt"></div><div id="health"></div><div id="meters"></div></div>
+<button id="pastTab" popovertarget="past" hidden></button>
+<button id="result" popovertarget="past" hidden></button>
+<aside id="past" popover aria-labelledby="pastTitle">
+  <button id="hidePast" popovertarget="past" aria-label="Close comments">×</button>
+  <strong id="pastTitle"></strong><small id="pastSummary"></small>
+  <footer id="allVotes"></footer>
+  <div id="pastList"></div>
+  <small id="pastStatus" role="status"></small>
+  <button id="morePast" hidden>Show more</button>
+</aside>
 </div>
 <div class="dock"><button id="journal">Journal</button><button class="vote-open" popovertarget="panel">Vote · <span id="clock"></span></button></div><section id="panel" popover><button class="dismiss" popovertarget="panel" aria-label="Close">×</button>
 <div class="line"><b id="round">LOADING</b></div>
@@ -37,4 +47,12 @@
 </section>
 </main>
 <dialog><button id="close" aria-label="Close">×</button><h2></h2><div id="content"></div></dialog>
+<dialog id="welcome" aria-labelledby="welcome-title" aria-describedby="rules">
+  <h3 id="welcome-title">Keep Poplu alive 🌱</h3>
+  <p id="rules">We all share one plant. Vote once every 6 hours. Everyone’s votes shape what happens next.</p>
+  <button class="primary" autofocus>Got it</button>
+</dialog>
+<!-- Cloudflare Web Analytics -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"303855c8b2ab4b5a932badcd026ae0af"}'></script>
+<!-- End Cloudflare Web Analytics -->
 </body></html>

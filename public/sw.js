@@ -1,5 +1,5 @@
-self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('let-me-live',{
-  body:'The next garden vote is open. How are the leaves looking?', tag:'garden'
+self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('🌱 Poplu needs you!',{
+  body:'A new round has started. Come see what everyone voted for!', tag:'garden'
 })))
 self.addEventListener('notificationclick',e=>{
   e.notification.close()
