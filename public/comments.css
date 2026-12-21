@@ -1,0 +1,18 @@
+#quip.featured {
+  width: min(42vw, 380px);
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  font: italic 17px/1.35 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #quip.featured { animation: drift 4s ease-in-out infinite alternate }
+  @keyframes drift { to { translate: 0 -6px } }
+}
+@media (max-width:850px) {
+  #quip.featured { width: 86vw; font-size: 15px; top: max(275px,35%) }
+}
+#comments h2 { font-size: 19px; margin-top: 20px }
+#comments p { margin: 8px 0; border-left: 2px solid #bcd4aa; padding-left: 10px }

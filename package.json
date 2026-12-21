@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "owner": "node owner.mjs",
     "dev": "npm run db:migrate && wrangler dev --port 8787",
     "db:migrate": "wrangler d1 migrations apply garden --local",
     "db:backup": "mkdir -p backups && wrangler d1 export garden --local --output backups/garden-$(date +%Y%m%d-%H%M%S).sql",

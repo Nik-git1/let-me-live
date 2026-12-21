@@ -73,3 +73,11 @@ For manual updates use `npx wrangler deploy`. For automatic deployment, push thi
 - The anonymous cookie blocks ordinary repeat votes on the same browser profile. Clearing cookies or using other profiles bypasses it. Turnstile limits bots. Reasons have a basic word and link filter. Add abuse controls and moderation before a large public launch.
 - Reminders use a payload-free Web Push and store the endpoint until delivery or expiry. One pending reminder per endpoint. Sends up to 18 per run, retries transient errors for an hour. Supported endpoint hosts are in push.js. For high traffic use a queue. Protect D1 access as endpoints are private.
 - The browser renders locally. Changes to the simulation affect the entire unsaved part of the current round, so deploy balance changes near a boundary.
+
+## Owner controls
+
+Run `npm run owner -- --remote` in this folder on a Mac signed into Wrangler with D1 write access. Omit `-- --remote` for local testing. Apply the database migrations first. There is no public admin endpoint.
+
+Use the number beside a comment. For example, `featured 3` floats comment 3 above its plant, alternating with the usual plant voice every eight seconds. Each pot has one featured comment. Use `top 3` to select a favorite, `hidden 3` to hide the text while keeping the vote, or `clear 3` to remove the selection. The vote panel shows up to three picks, featured first and then newest picks. Picks carry across rounds. Open the panel or wait up to a minute to refresh. Use next and back to browse and quit to exit.
+
+The reset command asks for RESET BOTH before archiving votes, picks and checkpoints under negative plant IDs. Save the printed IDs for recovery. The next visit starts Pip on Day 1. Reload any open game tabs after resetting.

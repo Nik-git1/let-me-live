@@ -1,3 +1,4 @@
+import {comments} from './server/comments.js'
 import {actions,ROUND,simulate} from './public/simulation.js'
 import {validEndpoint,sendReminders} from './push.js'
 import {advance,history,latest,query,start,totals} from './server/garden.js'
@@ -38,6 +39,10 @@ export default {
       await start(db,2,Date.now())
       return reply({ok:true})
     }
+    if(pathname==='/api/comments' && !post){
+      const current=await latest(db,id)
+      return reply(current?await comments(db,id,current.round):[])
+    }
     const row = await advance(db,id,Date.now())
     if (!row) return error('Plant unavailable.',404)
     const {round,state}=row
@@ -47,8 +52,7 @@ export default {
     if (pathname==='/api/plant' && !post) {
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
       const counts = await totals(db,id,round)
-      const {results:reasons}=await query(db,
-        "SELECT action,reason FROM votes WHERE plant=? AND round=? AND reason<>'' ORDER BY rowid DESC LIMIT 8",id,round).all()
+      const reasons=await comments(db,id,round)
       const second = id===2 || !!await latest(db,2)
       return reply({...row,now:Date.now(),end,counts,votesCast,reasons,mine:mine?.action,second,
         siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})

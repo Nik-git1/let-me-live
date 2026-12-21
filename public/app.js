@@ -45,7 +45,38 @@ function ballot(){
   $('#after').hidden=!mine||!data.publicKey||state.dead
   $('#vote').disabled=!choice
   $('h1').textContent=state.dead?'Rest in peat':mine?'Your vote is in!':'What should we do?'
-  $('#comments').replaceChildren(...data.reasons.map(r=>el('p',actions[r.action]+' · '+r.reason)))
+  renderComments()
+}
+function renderComments(){
+  const box=$('#comments')
+  box.replaceChildren()
+  for(const picks of [true,false]){
+    const rows=data.reasons.filter(r=>!!r.choice===picks)
+    if(!rows.length)continue
+    box.append(el('h2',picks?'Top comments':'This round'))
+    for(const r of rows)box.append(el('p',(r.choice==='featured'?'★ ':'')+actions[r.action]+' · '+r.reason))
+  }
+}
+async function refreshComments(){
+  if(!data||document.hidden)return
+  const current=data
+  try{
+    const rows=await api('comments')
+    if(data!==current)return
+    data.reasons=rows
+    renderComments()
+  }catch{ /* Keep the last successful response while offline. */ }
+}
+setInterval(refreshComments,60000)
+$('#panel').addEventListener('toggle',e=>{
+  if(e.newState==='open')refreshComments()
+})
+function showRemark(p){
+  const featured=data.reasons.find(r=>r.choice==='featured')
+  const show=featured && Math.floor(Date.now()/8000)%2
+  const quip=$('#quip')
+  quip.classList.toggle('featured',!!show)
+  quip.textContent=show?'★ “'+featured.reason+'”':remark(p,data.round)
 }
 function challenge(){
   if(!data.siteKey || data.mine || data.state.dead)return
@@ -107,7 +138,7 @@ function tick(){
   data.live=p
   showLight(p)
   $('#day').textContent='Day '+(1+Math.floor(data.round/4))+' · '+(p.dead?'Lost':p.health<60?'Struggling':p.water<35?'Thirsty':p.water>76?'Soaked':p.growth>=90?'In bloom':'Growing')
-  $('#quip').textContent=remark(p,data.round)
+  showRemark(p)
   $('#health').textContent=data.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+data.votesCast+'/3 votes'
   $('#meters').innerHTML=['Water','Light','Fertilizer'].map((name,i)=>{
     const value=Math.round([p.water,exposure(p),p.food][i])
