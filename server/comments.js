@@ -14,7 +14,7 @@ export async function board(db,id,round,known=''){
     const version=moderation+':'+expires
     return known===version?{...info,version}:{...info,version,reasons:selectComments(JSON.parse(payload))}
   }
-  const {results}=await query(db,`SELECT action,reason,display_name AS name,country FROM votes v
+  const {results}=await query(db,`SELECT action,reason,display_name AS name FROM votes v
     LEFT JOIN comment_choices c USING(plant,round,voter)
     WHERE v.plant=? AND v.round=? AND reason<>'' AND (choice IS NULL OR choice!='hidden')
     ORDER BY v.rowid DESC LIMIT 12`,id,round).all()

@@ -134,7 +134,7 @@ test('shared counts lag, include my vote once, and publish on threshold or timeo
     method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},
     body:JSON.stringify({round:0,action:'water',reason:'  One drink please  '})
   }),{DB})
-  assert.deepEqual(await result.json(),{ok:true,reason:'One drink please',myIdentity:{name:'',country:''}})
+  assert.deepEqual(await result.json(),{ok:true,reason:'One drink please',myIdentity:{name:''}})
   assert.deepEqual((await get()).counts,{})
   const own=await get(cookie,'comments?round=0&version='+initial.version)
   assert.equal(own.myReason,'One drink please')
@@ -203,26 +203,21 @@ test('plant message follows condition until overridden',()=>{
   assert.equal(remark(seed,0,'Hey there'),'Hey there')
 })
 
-test('country suggestion is optional, can be corrected and never identifies a voter',async t=>{
+test('display name is optional, filtered and does not change voter identity',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   const origin='http://localhost:8787'
   const request=new Request(origin+'/api/plant')
-  request.cf={country:'US'}
   const first=await worker.fetch(request,{DB})
-  assert.equal((await first.json()).suggestedCountry,'US')
   const cookie=first.headers.get('set-cookie').split(';')[0]
-  const vote=(name,country)=>worker.fetch(new Request(origin+'/api/vote',{
+  const vote=(name)=>worker.fetch(new Request(origin+'/api/vote',{
     method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},
-    body:JSON.stringify({round:0,action:'water',reason:'Pip is thirsty',name,country})
+    body:JSON.stringify({round:0,action:'water',reason:'Pip is thirsty',name})
   }),{DB})
-  assert.equal((await vote('bhenchod','IN')).status,400)
-  assert.equal((await vote('Nik','XX')).status,400)
-  assert.equal((await vote('निक','IN')).status,200)
-  assert.equal((await vote('Other','US')).status,409)
+  assert.equal((await vote('bhenchod')).status,400)
+  assert.equal((await vote('निक')).status,200)
+  assert.equal((await vote('Other')).status,409)
   sql.exec(settings('refresh'))
   const [row]=await comments(DB,1,0)
-  assert.deepEqual(row,{name:'निक',country:'IN',reason:'Pip is thirsty',action:'water',choice:'auto'})
-  const anon=await worker.fetch(new Request(origin+'/api/plant'),{DB})
-  assert.equal((await anon.json()).suggestedCountry,'')
+  assert.deepEqual(row,{name:'निक',reason:'Pip is thirsty',action:'water',choice:'auto'})
 })

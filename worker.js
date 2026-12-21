@@ -1,4 +1,4 @@
-import {cleanComment,displayName,countries} from './public/picks.js'
+import {cleanComment,displayName} from './public/picks.js'
 import {board} from './server/comments.js'
 import {actions,ROUND,simulate} from './public/simulation.js'
 import {validEndpoint,sendReminders} from './push.js'
@@ -44,7 +44,7 @@ export default {
     if (!row) return error('Plant unavailable.',404)
     const {round,state}=row
     const end = row.start+ROUND
-    const mine = await query(db,`SELECT v.rowid vote_id,action,display_name AS name,country,
+    const mine = await query(db,`SELECT v.rowid vote_id,action,display_name AS name,
       CASE WHEN choice='hidden' THEN '' ELSE reason END reason
       FROM votes v LEFT JOIN comment_choices USING(plant,round,voter)
       WHERE v.plant=? AND v.round=? AND v.voter=?`,id,round,voter).first()
@@ -54,12 +54,12 @@ export default {
         ? searchParams.get('version')||'' : ''
       const {threshold,...notes}=await board(db,id,round,known)
       const counts=await displayCounts(db,id,round,threshold,mine)
-      const summary={round,start:row.start,counts,...notes,mine:mine?.action,myReason:cleanComment(mine?.reason),myIdentity:mine?{name:mine.name,country:mine.country}:null}
+      const summary={round,start:row.start,counts,...notes,mine:mine?.action,myReason:cleanComment(mine?.reason),myIdentity:mine?{name:mine.name}:null}
       if(pathname==='/api/comments')return reply(summary)
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
       const second = id===2 || !!await latest(db,2)
       return reply({...row,now:Date.now(),end,...summary,votesCast,second,
-        suggestedCountry:countries.includes(req.cf?.country)?req.cf.country:'',siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
+        siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
     }
     if (pathname==='/api/history' && !post) return reply(await history(db,id))
     if (!post || !['/api/vote','/api/remind'].includes(pathname)) return error('Not found',404)
@@ -74,16 +74,14 @@ export default {
     if (mine) return error('Already voted.',409)
     if (!Object.hasOwn(actions,body.action) || typeof body.action!=='string') return error('Unknown action')
     const name=displayName(body.name)
-    const country=body.country??''
     if(String(body.name??'').trim()&&!name)return error('Use a friendly name up to 24 characters, or leave it blank.')
-    if(country!==''&&!countries.includes(country))return error('Choose a flag or select No flag.')
     const raw=String(body.reason??'').trim()
     const reason=cleanComment(raw)
     if(raw&&!reason)
       return error('Please keep it friendly, under 100 characters and link-free.')
     if (!await verify(env,body.token,hostname)) return error('Verification failed. Try again.',403)
-    const saved = await query(db,`INSERT OR IGNORE INTO votes (plant,round,voter,action,reason,display_name,country)
-      SELECT ?,?,?,?,?,?,? WHERE unixepoch() < ?`,id,round,voter,body.action,reason,name,country,end/1000).run()
-    return saved.meta.changes ? reply({ok:true,reason,myIdentity:{name,country}}) : error('Round closed or already voted.',409)
+    const saved = await query(db,`INSERT OR IGNORE INTO votes (plant,round,voter,action,reason,display_name)
+      SELECT ?,?,?,?,?,? WHERE unixepoch() < ?`,id,round,voter,body.action,reason,name,end/1000).run()
+    return saved.meta.changes ? reply({ok:true,reason,myIdentity:{name}}) : error('Round closed or already voted.',409)
   }
 }
