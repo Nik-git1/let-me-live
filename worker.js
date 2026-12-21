@@ -1,4 +1,4 @@
-import {comments} from './server/comments.js'
+import {board} from './server/comments.js'
 import {actions,ROUND,simulate} from './public/simulation.js'
 import {validEndpoint,sendReminders} from './push.js'
 import {advance,history,latest,query,start,totals} from './server/garden.js'
@@ -41,7 +41,7 @@ export default {
     }
     if(pathname==='/api/comments' && !post){
       const current=await latest(db,id)
-      return reply(current?await comments(db,id,current.round):[])
+      return reply(current?await board(db,id,current.round):{message:"",reasons:[]})
     }
     const row = await advance(db,id,Date.now())
     if (!row) return error('Plant unavailable.',404)
@@ -52,9 +52,9 @@ export default {
     if (pathname==='/api/plant' && !post) {
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
       const counts = await totals(db,id,round)
-      const reasons=await comments(db,id,round)
+      const {message,revision,reasons}=await board(db,id,round)
       const second = id===2 || !!await latest(db,2)
-      return reply({...row,now:Date.now(),end,counts,votesCast,reasons,mine:mine?.action,second,
+      return reply({...row,now:Date.now(),end,counts,votesCast,message,revision,reasons,mine:mine?.action,second,
         siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
     }
     if (pathname==='/api/history' && !post) return reply(await history(db,id))

@@ -91,3 +91,25 @@ test('owner picks stay per pot, hide only text and archive on reset',async t=>{
   assert.equal(sql.prepare('SELECT COUNT(*) n FROM votes WHERE plant<0').get().n,5)
   assert.equal(sql.prepare('SELECT COUNT(*) n FROM checkpoints WHERE plant=-101').get().n,1)
 })
+
+import {settings} from '../server/owner.js'
+test('announcement and filtered automatic picks respect owner controls',async t=>{
+  const {sql,DB}=database(t)
+  for(const migration of migrations)sql.exec(migration)
+  const get=()=>worker.fetch(new Request('https://example.org/api/plant'),{DB}).then(r=>r.json())
+  const note="Pip's day! 🌱; keep growing"
+  sql.exec(settings('announce '+note))
+  for(const [i,text] of ['Water please','water please','Visit spam.example','Time to rest','Feed the plant','spammmmmmmm'].entries())
+    sql.prepare("INSERT INTO votes VALUES(1,0,?,'wait',?)").run(String(i),text)
+  const data=await get()
+  assert.equal(data.message,note)
+  assert.deepEqual(data.reasons.map(r=>r.reason),['Feed the plant','Time to rest','water please'])
+  assert.ok(data.reasons.every(r=>r.choice==='auto'))
+  sql.exec(settings('auto off'))
+  sql.exec(settings('unannounce'))
+  sql.exec(moderate(4,'featured'))
+  const manual=await get()
+  assert.equal(manual.message,'')
+  assert.deepEqual(manual.reasons.filter(r=>r.choice).map(r=>r.reason),['Time to rest'])
+  assert.throws(()=>settings('announce '+'x'.repeat(161)))
+})

@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS notice (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  message TEXT NOT NULL DEFAULT '' CHECK(length(message)<=160),
+  automatic INTEGER NOT NULL DEFAULT 1 CHECK(automatic IN (0,1))
+);
+INSERT OR IGNORE INTO notice(id) VALUES(1);

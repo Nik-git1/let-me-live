@@ -64,15 +64,69 @@ canvas{width:min(85vw,48vh);bottom:19%}
 }
 @media(max-height:650px){#quip,#result{display:none}.controls{bottom:18%}.dock{bottom:3%}.status{top:25%;max-height:38vh;overflow:auto}canvas{bottom:20%}}
 
+#quip.featured {
+  width: min(42vw, 380px);
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  font: italic 17px/1.35 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #quip.featured { animation: drift 4s ease-in-out infinite alternate }
+  @keyframes drift { to { translate: 0 -6px } }
+}
+@media (max-width:850px) {
+  #quip.featured { width: 86vw; font-size: 15px; top: max(275px,35%) }
+}
+#comments h2 { font-size: 19px; margin-top: 20px }
+#comments p { margin: 8px 0; border-left: 2px solid #bcd4aa; padding-left: 10px }
+#board{position:fixed;z-index:2;right:4%;top:17%;width:min(25vw,300px);border-radius:20px;background:var(--glass);box-shadow:var(--shadow);overflow:auto;max-height:60dvh;overflow-wrap:anywhere}
+#board summary{cursor:pointer;padding:14px 18px;font:italic bold 19px Georgia}
+.notes>div{padding:12px 18px;border-top:1px solid #234e391c;font:16px/1.35 Georgia}
+.notes b{display:block;font:600 10px system-ui;letter-spacing:1.2px;text-transform:uppercase;color:#637753;margin-bottom:5px}
+#board button{margin:8px;font-size:13px}
+@media(max-width:850px){
+ #board{top:170px;width:43vw;max-height:25dvh}
+ #board summary{padding:9px;font-size:16px}
+ .notes>div{font-size:14px;padding:8px}
+ #board[open]:focus-within{width:min(92vw,320px);max-height:55dvh}
+}
+#announcement:not([hidden]){
+  position:fixed;z-index:3;top:81px;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:min(70vw,660px);display:flex;align-items:center;gap:12px;
+  padding:7px 10px 7px 16px;border-radius:18px;background:#fff0c9;color:#644619;
+  font:14px/1.4 system-ui;box-shadow:var(--shadow)
+}
+#announcement b{white-space:nowrap}
+#announcement span{overflow-wrap:anywhere;max-height:4.3em;overflow:auto}
+#announcement button{padding:2px 8px;font-size:18px;background:transparent;border:none;box-shadow:none;color:inherit}
+body:has(#announcement:not([hidden])) #quip{top:max(162px,21%)}
+@media(max-width:850px){
+ #announcement:not([hidden]){top:119px;max-width:96vw;font-size:12px;gap:6px}
+ body:has(#announcement:not([hidden])) .status{top:192px}
+ body:has(#announcement:not([hidden])) #board{top:192px;max-height:145px}
+ body:has(#announcement:not([hidden])) #quip{top:max(350px,42%)}
+ body:has(#announcement:not([hidden])) .sun{display:none}
+}
+
 label{padding:3px 0} label small{margin-left:auto;color:var(--dim)}
 label input{width:92px;padding:5px 12px}
 #history{line-height:2}
 #stats{white-space:pre-line}
 #votes+div{margin:10px 0}
 #votes+div button{font-size:13px;padding:8px 13px}
+#editor select{max-width:110px;padding:6px;color:inherit}
+#editor label{margin:12px 0;font-size:14px}
+#editor input[type=checkbox]{width:auto}
+#editor{z-index:4}
+@media(max-width:850px){header strong{font-size:17px}header button{font-size:12px;padding:8px}}
 </style>
-<header><strong>let-me-live · sim</strong><button id="reset">Reset garden</button></header>
+<header><strong>let-me-live · sim</strong><button id="edit" popovertarget="editor">Owner</button><button id="reset">Reset garden</button></header>
 <main>
+<aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
+<details id="board" open hidden><summary>Garden notes</summary><div class="notes"></div></details>
 <div class="garden">
 <nav><button id="pip">Pip</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
 <div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
@@ -93,6 +147,16 @@ label input{width:92px;padding:5px 12px}
 <p>Offline only. Both plants share the clock. Reload to start over.</p>
 </section>
 </main>
+<section id="editor" popover>
+<button class="dismiss" popovertarget="editor" aria-label="Close">×</button>
+<h2>Owner preview</h2>
+<p>Offline samples only. Changes appear immediately.</p>
+<label for="notice">Announcement</label>
+<input id="notice" maxlength="160" value="Pip made it through the night! Thanks for keeping the soil damp.">
+<label>Automatic picks<input id="automatic" type="checkbox" checked></label>
+<div id="samples"></div>
+<button class="primary" popovertarget="editor">Done</button>
+</section>
 <script type="module">
 const HOUR = 3600000, ROUND = 6*HOUR, DAY = 4*ROUND
 const WEEK_ROUNDS = 7*DAY/ROUND
@@ -268,6 +332,59 @@ function draw(p,t,action){
   c.restore()
 }
 
+function selectComments(rows,automatic){
+  const seen=new Set(), picks=[], recent=[], candidates=[]
+  for(const {action,reason,choice} of rows){
+    const text=reason.normalize('NFKC').trim().replace(/\s+/g,' ')
+    const key=text.toLowerCase()
+    if(!text||choice==='hidden'||seen.has(key)||text.length>100||
+      /[<>@]|https?:|www\.|\w+\.\w{2,}\b|\d{7}|(.)\1{5}|\b(fuck\w*|shit\w*|asshole|bitch|chutiya|madarchod|bhenchod|bhosdi\w*)\b/i.test(text))continue
+    seen.add(key)
+    const item={action,reason:text,choice}
+    if(choice==='top'||choice==='featured')picks.push(item)
+    else{
+      recent.push(item)
+      if(text.length>=8&&text.length<=84&&/\p{L}/u.test(text))candidates.push(item)
+    }
+  }
+  if(automatic){
+    // Prefer different actions, then fill remaining spots in newest-first order.
+    for(const diverse of [true,false]){
+      for(const item of candidates){
+        if(picks.length>=3)break
+        if(item.choice||diverse&&picks.some(p=>p.action===item.action))continue
+        item.choice='auto'
+        picks.push(item)
+      }
+    }
+  }
+  return [...picks.slice(0,3),...recent.filter(r=>!r.choice).slice(0,8)]
+}
+
+let dismissed
+function renderBoard(message,rows,revision=message){
+  const notice=document.getElementById('announcement')
+  notice.hidden=!message||revision===dismissed
+  notice.querySelector('span').textContent=message
+  notice.querySelector('button').onclick=()=>{
+    dismissed=revision
+    notice.hidden=true
+  }
+  const board=document.getElementById('board')
+  const picks=rows.filter(r=>r.choice)
+  board.hidden=!picks.length
+  const list=board.querySelector('.notes')
+  list.replaceChildren()
+  function add(label,text){
+    const node=document.createElement('div')
+    const title=document.createElement('b')
+    title.textContent=label
+    node.append(title,document.createTextNode(text))
+    list.append(node)
+  }
+  for(const row of picks)add(row.choice==='featured'?'★ Featured':row.choice==='auto'?'Garden pick':'Owner pick','“'+row.reason+'”')
+}
+
 const $=id=>document.getElementById(id)
 const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[]})
 let now=0
@@ -318,7 +435,7 @@ function render(){
   $('bud').classList.toggle('active',current===pots[1])
   $('bud').disabled=!pots[0].result
   $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
-  $('quip').textContent=remark(p,round)
+  previewQuip(p,round)
   $('day').textContent='Day '+(1+Math.floor(round/4))+(p.dead?' · Lost':'')
   $('round').textContent='ROUND '+(round+1)
   $('clock').textContent=p.dead?'Closed':(ROUND-elapsed)/HOUR+'h left'
@@ -348,5 +465,47 @@ $('random').onclick=()=>{
   for(const key in actions)current.counts[key]=Math.floor(Math.random()*101)
   render()
 }
-render()
+const samples=[
+  ['water','One sip for Pip, please.'],
+  ['left','That little leaf is reaching for the window.'],
+  ['wait','Let the roots do their thing.'],
+  ['feed','Breakfast for our tiny roommate!'],
+  ['water','One sip for Pip, please.'],
+  ['dim','Visit www.spam.example']
+].map(([action,reason])=>({action,reason,choice:null}))
+let picks=[],floating=true
+function previewQuip(p,round){
+  const pick=picks.find(r=>r.choice==='featured'||r.choice==='auto')
+  $('quip').classList.toggle('featured',!!pick&&floating)
+  $('quip').textContent=pick&&floating?'★ “'+pick.reason+'”':remark(p,round)
+}
+function previewNotes(){
+  const rows=[...samples].sort((a,b)=>rank(a)-rank(b))
+  picks=selectComments(rows,$('automatic').checked)
+  renderBoard($('notice').value.trim(),picks)
+  floating=true
+  render()
+}
+function rank(r){return r.choice==='featured'?0:r.choice==='top'?1:2}
+for(const sample of samples){
+  const label=document.createElement('label')
+  const select=document.createElement('select')
+  for(const value of ['auto','featured','top','hidden'])select.add(new Option(value,value))
+  sample.select=select
+  select.onchange=()=>{
+    if(select.value==='featured')for(const other of samples){
+      if(other!==sample&&other.choice==='featured'){other.choice=null;other.select.value='auto'}
+    }
+    sample.choice=select.value==='auto'?null:select.value
+    previewNotes()
+  }
+  label.append(sample.reason,select)
+  $('samples').append(label)
+}
+$('notice').oninput=$('automatic').onchange=previewNotes
+previewNotes()
+setInterval(()=>{
+  floating=!floating
+  previewQuip(simulate(current.state,now-current.start),current.round)
+},8000)
 </script>

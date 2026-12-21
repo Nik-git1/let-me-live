@@ -81,3 +81,9 @@ Run `npm run owner -- --remote` in this folder on a Mac signed into Wrangler wit
 Use the number beside a comment. For example, `featured 3` floats comment 3 above its plant, alternating with the usual plant voice every eight seconds. Each pot has one featured comment. Use `top 3` to select a favorite, `hidden 3` to hide the text while keeping the vote, or `clear 3` to remove the selection. The vote panel shows up to three picks, featured first and then newest picks. Picks carry across rounds. Open the panel or wait up to a minute to refresh. Use next and back to browse and quit to exit.
 
 The reset command asks for RESET BOTH before archiving votes, picks and checkpoints under negative plant IDs. Save the printed IDs for recovery. The next visit starts Pip on Day 1. Reload any open game tabs after resetting.
+
+### Garden notes
+
+Open simulator.html and choose Owner for an offline demo. Edit the announcement, switch automatic picks on or off and change the sample dropdowns. Reload to restore the examples.
+
+After migrations 0004 and 0005 and deployment, use the owner menu. Enter `announce Pip needs a little sunshine!` to set or replace the shared announcement (160 characters maximum), or `unannounce` to remove it. Use `auto off` for manual highlights only or `auto on` to fill unused slots from recent comments in each current round. These settings apply to both plants and survive a garden reset. Manual highlights take priority. The filter uses simple rules for duplicates, links, spam and some profanity. Review comments regularly. Hiding an individual vote does not hide identical text submitted by another voter.

@@ -15,3 +15,14 @@ export function restart(stamp){
   return ['comment_choices','votes','checkpoints'].map(table=>
     `UPDATE ${table} SET plant=-${stamp}-plant WHERE plant IN (1,2);`).join('\n')
 }
+
+export function settings(command){
+  if(command==='auto on'||command==='auto off')
+    return 'UPDATE notice SET automatic='+(command==='auto on'?1:0)+' WHERE id=1'
+  if(command==='unannounce')return "UPDATE notice SET revision=revision+1,message='' WHERE id=1"
+  const text=command.slice(9).trim()
+  if(!command.startsWith('announce ')||!text||text.length>160||/[\x00-\x1f]/.test(text))
+    throw Error('Use announce followed by 1–160 characters.')
+  // Hex keeps punctuation and SQL delimiters out of Wrangler command parsing.
+  return "UPDATE notice SET revision=revision+1,message=CAST(X'"+Buffer.from(text).toString('hex')+"' AS TEXT) WHERE id=1"
+}

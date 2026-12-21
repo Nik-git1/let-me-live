@@ -1,3 +1,4 @@
+import {renderBoard} from './picks.js'
 import {exposure,remark,actions,simulate,ROUND} from './simulation.js'
 import {draw,showLight} from './scene.js'
 const $=s=>document.querySelector(s)
@@ -48,6 +49,7 @@ function ballot(){
   renderComments()
 }
 function renderComments(){
+  renderBoard(data.message,data.reasons,data.revision)
   const box=$('#comments')
   box.replaceChildren()
   for(const picks of [true,false]){
@@ -61,9 +63,9 @@ async function refreshComments(){
   if(!data||document.hidden)return
   const current=data
   try{
-    const rows=await api('comments')
+    const {message,reasons,revision}=await api('comments')
     if(data!==current)return
-    data.reasons=rows
+    Object.assign(data,{message,reasons,revision})
     renderComments()
   }catch{ /* Keep the last successful response while offline. */ }
 }
@@ -72,7 +74,7 @@ $('#panel').addEventListener('toggle',e=>{
   if(e.newState==='open')refreshComments()
 })
 function showRemark(p){
-  const featured=data.reasons.find(r=>r.choice==='featured')
+  const featured=data.reasons.find(r=>r.choice==='featured')||data.reasons.find(r=>r.choice==='auto')
   const show=featured && Math.floor(Date.now()/8000)%2
   const quip=$('#quip')
   quip.classList.toggle('featured',!!show)
