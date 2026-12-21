@@ -29,7 +29,7 @@ test('upgrade a populated garden and settle a round only once',async t=>{
   sql.exec(migrations[0])
   const old=JSON.stringify({water:51,health:83})
   sql.prepare("INSERT INTO checkpoints VALUES(1,0,0,?,'Original seed',NULL)").run(old)
-  sql.exec("INSERT INTO votes VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry')")
+  sql.exec("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry')")
   sql.exec("INSERT INTO reminders VALUES('example',123)")
   for(const migration of migrations)sql.exec(migration)
   assert.equal(sql.prepare('SELECT state FROM checkpoints').get().state,old)
@@ -69,7 +69,7 @@ import {comments} from '../server/comments.js'
 test('automatic picks stay per pot, hide only text and reset wipes all garden data',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
-  sql.exec(`INSERT INTO votes VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry'),
+  sql.exec(`INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry'),
     (2,0,'c','wait','wait'),(1,0,'d','feed',''),(1,0,'e','wait','quiet')`)
   // Retain moderation from the previous version without promoting old pins.
   sql.exec("INSERT INTO comment_choices VALUES(1,0,'e','hidden'),(1,0,'a','featured')")
@@ -79,7 +79,7 @@ test('automatic picks stay per pot, hide only text and reset wipes all garden da
   sql.exec(settings('threshold 4'))
   const request=()=>worker.fetch(new Request('https://example.org/api/plant'),{DB}).then(r=>r.json())
   assert.equal((await request()).counts.wait,1)
-  sql.exec("INSERT INTO reminders VALUES('old',42); INSERT INTO votes VALUES(-101,0,'old','wait','archive')")
+  sql.exec("INSERT INTO reminders VALUES('old',42); INSERT INTO votes(plant,round,voter,action,reason) VALUES(-101,0,'old','wait','archive')")
   sql.exec("INSERT INTO checkpoints SELECT -101,round,start,state,outcome,result FROM checkpoints WHERE plant=1")
   sql.exec(settings('announce Old message'))
   sql.exec(settings('plant Old voice'))
@@ -105,7 +105,7 @@ test('announcement and filtered automatic picks respect owner controls',async t=
   const note="Pip's day! 🌱; keep growing"
   sql.exec(settings('announce '+note))
   for(const [i,text] of ['Water please','water please','Visit spam.example','Time to rest','Feed the plant','spammmmmmmm'].entries())
-    sql.prepare("INSERT INTO votes VALUES(1,0,?,'wait',?)").run(String(i),text)
+    sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'wait',?)").run(String(i),text)
   const data=await get()
   assert.equal(data.message,note)
   assert.deepEqual(data.reasons.map(r=>r.reason),['Feed the plant','Time to rest','water please'])
@@ -134,17 +134,17 @@ test('shared counts lag, include my vote once, and publish on threshold or timeo
     method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},
     body:JSON.stringify({round:0,action:'water',reason:'  One drink please  '})
   }),{DB})
-  assert.deepEqual(await result.json(),{ok:true,reason:'One drink please'})
+  assert.deepEqual(await result.json(),{ok:true,reason:'One drink please',myIdentity:{name:'',country:''}})
   assert.deepEqual((await get()).counts,{})
   const own=await get(cookie,'comments?round=0&version='+initial.version)
   assert.equal(own.myReason,'One drink please')
   assert.equal('reasons' in own,false)
   assert.deepEqual(own.counts,{water:1})
-  sql.exec("INSERT OR IGNORE INTO votes VALUES(1,0,'b','feed',''),(1,0,'b','feed','')")
+  sql.exec("INSERT OR IGNORE INTO votes(plant,round,voter,action,reason) VALUES(1,0,'b','feed',''),(1,0,'b','feed','')")
   sql.exec(settings('threshold 2'))
   assert.deepEqual((await get()).counts,{water:1,feed:1})
   assert.deepEqual((await get(cookie)).counts,{water:1,feed:1})
-  sql.exec("INSERT INTO votes VALUES(1,0,'c','water','')")
+  sql.exec("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'c','water','')")
   assert.deepEqual((await get()).counts,{water:1,feed:1})
   sql.exec("UPDATE round_counts SET updated=unixepoch()-301")
   assert.deepEqual((await get()).counts,{water:2,feed:1})
@@ -156,7 +156,7 @@ test('cached picks expire, recent list stays short and moderation invalidates it
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   assert.deepEqual(await comments(DB,1,0),[])
-  const insert=sql.prepare("INSERT INTO votes VALUES(1,0,?,'wait',?)")
+  const insert=sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'wait',?)")
   for(let i=1;i<=30;i++)insert.run(String(i),'Garden note '+i)
   assert.deepEqual(await comments(DB,1,0),[])
   sql.exec('UPDATE round_comments SET expires=0')
@@ -175,7 +175,7 @@ test('short garden notes can be picked and an owner refresh replaces an empty sn
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   assert.deepEqual(await comments(DB,1,0),[])
-  sql.exec("INSERT INTO votes VALUES(1,0,'a','water','aise hi'),(1,0,'b','wait','ok'),(1,0,'c','wait','12345')")
+  sql.exec("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'a','water','aise hi'),(1,0,'b','wait','ok'),(1,0,'c','wait','12345')")
   assert.deepEqual(await comments(DB,1,0),[])
   sql.exec(settings('refresh'))
   const picks=(await comments(DB,1,0)).filter(r=>r.choice)
@@ -201,4 +201,28 @@ test('plant message follows condition until overridden',()=>{
   assert.equal(remark({...seed,water:5},1),messages.thirsty[1])
   assert.equal(remark({...seed,dead:true},0),messages.dead[0])
   assert.equal(remark(seed,0,'Hey there'),'Hey there')
+})
+
+test('country suggestion is optional, can be corrected and never identifies a voter',async t=>{
+  const {sql,DB}=database(t)
+  for(const migration of migrations)sql.exec(migration)
+  const origin='http://localhost:8787'
+  const request=new Request(origin+'/api/plant')
+  request.cf={country:'US'}
+  const first=await worker.fetch(request,{DB})
+  assert.equal((await first.json()).suggestedCountry,'US')
+  const cookie=first.headers.get('set-cookie').split(';')[0]
+  const vote=(name,country)=>worker.fetch(new Request(origin+'/api/vote',{
+    method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},
+    body:JSON.stringify({round:0,action:'water',reason:'Pip is thirsty',name,country})
+  }),{DB})
+  assert.equal((await vote('bhenchod','IN')).status,400)
+  assert.equal((await vote('Nik','XX')).status,400)
+  assert.equal((await vote('निक','IN')).status,200)
+  assert.equal((await vote('Other','US')).status,409)
+  sql.exec(settings('refresh'))
+  const [row]=await comments(DB,1,0)
+  assert.deepEqual(row,{name:'निक',country:'IN',reason:'Pip is thirsty',action:'water',choice:'auto'})
+  const anon=await worker.fetch(new Request(origin+'/api/plant'),{DB})
+  assert.equal((await anon.json()).suggestedCountry,'')
 })

@@ -27,6 +27,11 @@
 <div class="line"><span id="total"></span><span>One vote per round</span></div>
 <p>Tilt left for more light or right for shade.</p><div id="choices"></div>
 <form>
+<div class="signature">
+<input id="nickname" placeholder="Name (optional)" aria-label="Display name" maxlength="24" autocomplete="off">
+<select id="country" aria-label="Public flag"><option value="">No flag</option></select>
+</div>
+<small id="privacy">Your name and flag appear with your comment. VPNs can affect the suggested flag.</small>
 <input id="reason" placeholder="Why? (optional)" aria-label="Reason for vote" maxlength="100">
 <div id="check"></div><button class="primary" id="vote" disabled>Cast my vote</button>
 </form>

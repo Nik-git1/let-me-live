@@ -43,3 +43,8 @@ body:has(#announcement:not([hidden])) #quip{top:max(162px,21%)}
    top:30%;left:auto;right:3%;transform:none;width:38%;font-size:15px
  }
 }
+.signature{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.signature>*{min-width:0}
+.signature select{padding:8px;border:1px solid #ccd2bd;border-radius:24px;background:var(--glass);color:inherit;font:inherit}
+#privacy{display:block;margin:7px 4px 12px;color:var(--dim);font-size:12px;line-height:1.4}
+#board bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--green);font-size:11px;font-weight:600}

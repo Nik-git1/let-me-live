@@ -1,12 +1,22 @@
 import {remark} from './messages.js'
 import {replayGrowth} from './replay.js'
-import {renderBoard} from './picks.js'
+import {countries,flag,renderBoard} from './picks.js'
 import {exposure,actions,simulate,ROUND} from './simulation.js'
 import {draw,showLight} from './scene.js'
 const $=s=>document.querySelector(s)
 const el=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e}
 const msg=t=>$('#message').textContent=t
 let id=1,data,offset=0,choice,loading=false,widget,lastFrame=0,updateAfter=0
+const regions=new Intl.DisplayNames(['en'],{type:'region'})
+function setupFlags(suggested){
+  const select=$('#country')
+  select.options.length=1
+  if(suggested)select.add(new Option(flag(suggested)+' '+regions.of(suggested)+' (suggested)',suggested))
+  const others=countries.filter(code=>code!==suggested)
+  others.sort((a,b)=>regions.of(a).localeCompare(regions.of(b)))
+  for(const code of others)select.add(new Option(flag(code)+' '+regions.of(code),code))
+  select.value=''
+}
 const paths={
  water:'M12 2Q7 10 5 13a7 7 0 1 0 14 0Q17 10 12 2Z',
  drain:'M3 9h18M5 5h14M12 12v9m-4-4 4 4 4-4',
@@ -52,7 +62,7 @@ function ballot(){
 }
 function renderComments(){
   const rows=data.reasons.filter(row=>row.reason!==data.myReason)
-  if(data.myReason)rows.unshift({reason:data.myReason,action:data.mine})
+  if(data.myReason)rows.unshift({reason:data.myReason,action:data.mine,...data.myIdentity})
   renderBoard(data.message,rows.slice(0,3),data.revision)
 }
 let voting=false,refreshing=false
@@ -94,6 +104,7 @@ async function load(plant=id){
     const fresh=await api('plant',null,plant)
     id=plant
     if(!data||data.plant!==id||fresh.round!==data.round){
+      setupFlags(fresh.suggestedCountry); $('#nickname').value=''
       choice=null; $('#reason').value='';msg('')
       $('#remind').disabled=false;$('#remind').textContent='Remind me next round'
     }
@@ -118,8 +129,8 @@ $('form').onsubmit=async e=>{
   const action=choice
   $('#vote').disabled=true
   try{
-    const {reason}=await api('vote',{round:data.round,action,reason:$('#reason').value,token:widget!=null?turnstile.getResponse(widget):''})
-    data={...data,mine:action,myReason:reason,votesCast:data.votesCast+1,
+    const {reason,myIdentity}=await api('vote',{round:data.round,action,name:$('#nickname').value,country:$('#country').value,reason:$('#reason').value,token:widget!=null?turnstile.getResponse(widget):''})
+    data={...data,mine:action,myIdentity,myReason:reason,votesCast:data.votesCast+1,
       counts:{...data.counts,[action]:(data.counts[action]||0)+1},refreshAt:Date.now()+300000}
     ballot()
     tick()
