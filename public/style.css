@@ -58,3 +58,14 @@ canvas{width:min(85vw,48vh);bottom:19%}
 #result{font-size:11px}
 }
 @media(max-height:650px){#quip,#result{display:none}.controls{bottom:18%}.dock{bottom:3%}.status{top:25%;max-height:38vh;overflow:auto}canvas{bottom:20%}}
+
+#wall{background:linear-gradient(113deg,var(--sky),var(--middle) 48%,var(--horizon))}
+#wall::after{background:repeating-linear-gradient(179deg,#75563506 0 1px,transparent 2px 6px),linear-gradient(100deg,var(--wood),var(--edge))}
+#wall::before{background:linear-gradient(128deg,var(--ray),transparent 95%)}
+@media(min-width:851px){body:has(#announcement:not([hidden])) .sun{left:4%;top:10%}}
+#stars{position:absolute;inset:0 0 25%;overflow:hidden;pointer-events:none}
+#stars i{position:absolute;background:#fff9de;border-radius:50%;box-shadow:0 0 5px #fff5cd}
+body.twilight :is(header strong,#quip,#wall .sun,p#result){color:#fff5dc;text-shadow:0 1px 5px #17233f99}
+#gardenClock{display:flex;align-items:baseline;gap:4px;background:var(--glass);border-radius:20px;padding:6px 10px;box-shadow:var(--shadow)}
+#gardenClock time{font:600 13px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#gardenClock small{font-size:10px;color:var(--dim)}

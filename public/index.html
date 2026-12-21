@@ -9,13 +9,13 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><strong>let-me-live</strong><button id="help" aria-label="How to play">?</button></header>
+<header><strong>let-me-live</strong><span id="gardenClock"><time id="digital"></time><small>IST</small></span><button id="help" aria-label="How to play">?</button></header>
 <main>
 <aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
 <div id="board" aria-label="Garden comments"></div>
 <div class="garden">
 <nav><button id="one">Poplu</button><button id="two" hidden>Plant a second seed</button><span id="day"></span></nav>
-<div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div>
+<div class="scene" id="wall"><div id="stars" aria-hidden="true"></div><div class="sun">☀ <span>Light from left</span> ↘</div>
 <canvas width="840" height="960" aria-label="Your plant"></canvas>
 <div id="quip"></div>
 </div>

@@ -1,3 +1,4 @@
+import {gardenMinutes,paintSky} from './sky.js'
 import {remark} from './messages.js'
 import {replayGrowth} from './replay.js'
 import {renderBoard,paths} from './picks.js'
@@ -122,6 +123,7 @@ $('form').onsubmit=async e=>{
   }finally{voting=false}
 }
 function tick(){
+  paintSky(gardenMinutes(Date.now()+offset))
   if(!data)return
   const left=data.end-Date.now()-offset
   if(left<=0 && !loading && Date.now()>updateAfter && !(data.state.dead && data.result)){
@@ -256,5 +258,5 @@ async function loadPrevious(before){
   }
 }
 
-load();setInterval(tick,1000);requestAnimationFrame(frame)
+tick();load();setInterval(tick,1000);requestAnimationFrame(frame)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})

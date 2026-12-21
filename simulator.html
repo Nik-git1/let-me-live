@@ -64,6 +64,17 @@ canvas{width:min(85vw,48vh);bottom:19%}
 }
 @media(max-height:650px){#quip,#result{display:none}.controls{bottom:18%}.dock{bottom:3%}.status{top:25%;max-height:38vh;overflow:auto}canvas{bottom:20%}}
 
+#wall{background:linear-gradient(113deg,var(--sky),var(--middle) 48%,var(--horizon))}
+#wall::after{background:repeating-linear-gradient(179deg,#75563506 0 1px,transparent 2px 6px),linear-gradient(100deg,var(--wood),var(--edge))}
+#wall::before{background:linear-gradient(128deg,var(--ray),transparent 95%)}
+@media(min-width:851px){body:has(#announcement:not([hidden])) .sun{left:4%;top:10%}}
+#stars{position:absolute;inset:0 0 25%;overflow:hidden;pointer-events:none}
+#stars i{position:absolute;background:#fff9de;border-radius:50%;box-shadow:0 0 5px #fff5cd}
+body.twilight :is(header strong,#quip,#wall .sun,p#result){color:#fff5dc;text-shadow:0 1px 5px #17233f99}
+#gardenClock{display:flex;align-items:baseline;gap:4px;background:var(--glass);border-radius:20px;padding:6px 10px;box-shadow:var(--shadow)}
+#gardenClock time{font:600 13px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#gardenClock small{font-size:10px;color:var(--dim)}
+
 #announcement:not([hidden]){
   position:fixed;z-index:3;top:81px;left:50%;transform:translateX(-50%);
   width:max-content;max-width:min(70vw,660px);display:flex;align-items:center;gap:12px;
@@ -112,6 +123,35 @@ body:has(#announcement:not([hidden])) #quip{top:max(162px,21%)}
 #board bdi{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--green);font-size:11px;font-weight:600}
 #nickname{margin-bottom:8px}
 #board bdi svg{width:14px;height:14px;vertical-align:-3px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#welcome{inset:12dvh 0 auto;margin:0 auto;text-align:center;width:min(340px,92vw);max-height:82dvh}
+#welcome h3{font:italic bold 24px Georgia;margin:0}
+#welcome p{margin:12px 0 6px}
+
+#past,#pastTab{position:fixed;right:3%;top:19%;z-index:8}
+#past{inset:auto 3% auto auto;top:19%;margin:0;color:inherit;border:1px solid #ffffff99;width:min(294px,94vw);max-height:61vh;overflow:auto;padding:19px 20px 6px;border-radius:23px;background:#fffdf5f7;box-shadow:var(--shadow);font-size:13px}
+#past strong{font:23px Georgia;color:var(--green)}
+#past small{display:block;margin:5px 0 14px;color:var(--dim)}
+#hidePast{float:right;padding:0;width:29px;height:29px;font-size:19px;background:#e6eddd;color:var(--green);box-shadow:none}
+#past article{border-top:1px solid #254b341b;padding:12px 0}
+#past article span{float:right;display:flex;gap:4px;align-items:center;color:#496b56;font-size:12px}
+#past p{margin:5px 0 0;line-height:1.45}
+#result:not([hidden]){display:flex;justify-content:center;gap:13px;white-space:nowrap;padding:4px 10px;width:fit-content;max-width:98vw;background:#fffdf4bd;font-size:12px;font-weight:500}
+#result:hover:enabled{background:#fffdf4;color:inherit;transform:translateX(-50%)}
+#allVotes{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;padding-bottom:12px}
+@media(max-width:850px){
+#past,#pastTab{top:175px}#pastTab{padding:8px 10px;font-size:12px}
+#result{gap:7px;font-size:11px;bottom:4px}
+#result:not([hidden]){flex-wrap:wrap;gap:2px 7px}
+#allVotes{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;padding-bottom:12px}
+#past{max-height:calc(100dvh - 245px)}
+}
+
+#pastTab{font-size:13px}
+#past article p{overflow-wrap:anywhere}
+#past article span{margin-left:6px}
+#morePast{padding:6px 12px;margin-bottom:10px}
+#pastStatus:empty{display:none}
+@media(max-height:650px){.dock{bottom:40px}#past,#pastTab{top:28%;max-height:65vh}#allVotes{display:flex;flex-wrap:wrap;gap:6px;font-size:11px}}
 
 label{padding:3px 0} label small{margin-left:auto;color:var(--dim)}
 label input{width:92px;padding:5px 12px}
@@ -123,6 +163,22 @@ label input{width:92px;padding:5px 12px}
 #editor label{margin:12px 0;font-size:14px}
 #editor input[type=checkbox]{width:auto}
 #editor{z-index:4}
+#result:not([hidden]){background:transparent}
+#skyTime{position:fixed;right:4%;top:17%;width:150px;padding:10px 12px;border-radius:22px;background:var(--glass);box-shadow:var(--shadow)}
+#skyTime div{display:flex;gap:6px;align-items:center}
+#digital{font:600 16px/1.1 ui-monospace,monospace;letter-spacing:-1px}
+#skyTime small{font-size:10px;color:var(--dim)}
+#liveTime{margin-left:auto;font-size:11px;padding:5px 9px;box-shadow:none}
+#timeRange{display:block;width:100%;margin:12px 0 0;padding:0;accent-color:var(--green);cursor:pointer;box-shadow:none}
+#skyTime label{font-size:11px;color:var(--dim);padding:0;margin-top:4px;justify-content:space-between}
+@media(max-width:850px){
+ #skyTime{top:192px;width:42%;max-width:150px;padding:11px}
+ #digital{font-size:15px}
+ #skyTime div{gap:3px}
+ #liveTime{padding:4px 6px}
+ #skyTime label{font-size:10px}
+}
+@media(max-width:370px){#skyTime small{display:none}}
 @media(max-width:850px){header strong{font-size:17px}header button{font-size:12px;padding:8px}}
 </style>
 <header><strong>let-me-live · sim</strong><button id="edit" popovertarget="editor">Owner</button><button id="reset">Reset garden</button></header>
@@ -131,7 +187,12 @@ label input{width:92px;padding:5px 12px}
 <div id="board" aria-label="Garden comments"></div>
 <div class="garden">
 <nav><button id="poplu">Poplu</button><button id="bud" hidden>Plant Bud</button><span id="day"></span></nav>
-<div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
+<div class="scene" id="wall"><div id="stars" aria-hidden="true"></div><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
+<aside id="skyTime">
+  <div><output id="digital" for="timeRange"></output><small>IST</small><button id="liveTime">Live</button></div>
+  <input id="timeRange" type="range" min="0" max="1439" aria-label="Preview time of day">
+  <label for="timeRange"><span>00:00</span><span>12:00</span><span>23:59</span></label>
+</aside>
 <div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
 <div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
 <p id="result"></p>
@@ -334,6 +395,56 @@ return function draw(p,t,action){
 }
 }
 
+const night=['182441','273859','485377','756552','40394a']
+const daylight=['faf5df','e6e7d8','b7c4b3','f7e4bd','c5aa84']
+const skies=[
+  [0,night,1],[5,night,1],
+  [6,['926d8c','9b829f','676f98','d4a477','86615d'],0.35],
+  [7,['ffe0a4','f6cebe','b7b6ce','ffe0ac','c59c81'],0],
+  [9,daylight,0],[16,daylight,0],
+  [18,['ffce87','f9ad89','b68aa2','fac187','af7660'],0],
+  [19,['895979','84608a','4c507a','b58161','724e57'],0.4],
+  [21,night,1],[24,night,1]
+]
+for(let i=1;i<=85;i++){
+  const star=document.createElement('i')
+  const size=i%7===0?2.5:1.4
+  star.style.cssText='left:'+i*37.17%100+'%;top:'+i*i*13.47%100+'%;width:'+size+'px;height:'+size+'px;opacity:'+(0.3+i%6/10)
+  document.getElementById('stars').append(star)
+}
+// India Standard Time is UTC + 05:30 throughout the year.
+function gardenMinutes(timestamp=Date.now()){
+  return (Math.floor(timestamp/60000)+330)%1440
+}
+
+let paintedMinute
+function paintSky(minutes){
+  if(minutes===paintedMinute)return
+  paintedMinute=minutes
+  const hour=minutes/60
+  const index=skies.findIndex(([time])=>time>hour)
+  const [start,from,stars]=skies[index-1]
+  const [end,to,starEnd]=skies[index]
+  const fraction=(hour-start)/(end-start)
+  const mix=(a,b)=>a+(b-a)*fraction
+  const wall=document.getElementById('wall')
+  const properties=['sky','middle','horizon','wood','edge']
+  properties.forEach((property,i)=>{
+    const channels=[0,2,4].map(offset=>{
+      const channel=hex=>parseInt(hex.slice(offset,offset+2),16)
+      return Math.round(mix(channel(from[i]),channel(to[i])))
+    })
+    wall.style.setProperty('--'+property,'rgb('+channels.join(',')+')')
+  })
+  const darkness=mix(stars,starEnd)
+  document.getElementById('stars').style.opacity=darkness
+  wall.style.setProperty('--ray','rgba(255,247,189,'+(1-0.62*darkness)+')')
+  document.body.classList.toggle('twilight',hour<6.25||hour>=18.75)
+  const digits=n=>String(n).padStart(2,'0')
+  const time=digits(Math.floor(hour))+':'+digits(minutes%60)
+  document.getElementById('digital').textContent=time
+}
+
 
 const paths={
  water:'M12 2Q7 10 5 13a7 7 0 1 0 14 0Q17 10 12 2Z',
@@ -523,6 +634,25 @@ function replayGrowth(newest,elapsed){
 }
 
 const $=id=>document.getElementById(id)
+// The preview clock only paints the room. Plant time advances with the game controls.
+const range=$('timeRange')
+function paintRoom(minutes,live){
+  paintSky(minutes)
+  const time=$('digital').textContent
+  range.value=minutes
+  range.setAttribute('aria-valuetext',time+' IST')
+  $('liveTime').classList.toggle('active',live)
+  $('liveTime').setAttribute('aria-pressed',String(live))
+}
+function showGardenTime(){
+  paintRoom(gardenMinutes(),true)
+}
+range.oninput=()=>paintRoom(range.valueAsNumber,false)
+$('liveTime').onclick=showGardenTime
+showGardenTime()
+setInterval(()=>{
+  if($('liveTime').classList.contains('active'))showGardenTime()
+},1000)
 const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[],frames:[{round:0,state:seed}]})
 let now=0
 const pots=[pot()]
