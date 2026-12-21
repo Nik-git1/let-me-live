@@ -21,7 +21,7 @@ label input{width:92px;padding:5px 12px}
 <aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
 <div id="board" aria-label="Garden comments"></div>
 <div class="garden">
-<nav><button id="poplu">Poplu</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
+<nav><button id="poplu">Poplu</button><button id="bud" hidden>Plant Bud</button><span id="day"></span></nav>
 <div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
 <div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
 <div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
@@ -103,12 +103,12 @@ function render(){
   const p=simulate(state,elapsed)
   $('poplu').classList.toggle('active',current===pots[0])
   $('bud').classList.toggle('active',current===pots[1])
-  $('bud').disabled=!pots[0].result
-  $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
+  $('bud').hidden=!pots[0].result
+  $('bud').textContent=pots[1]?'Bud':'Plant Bud'
   $('quip').textContent=remark(p,round,$('voice').value.trim())
   $('play').disabled=round===0&&!elapsed
   $('play').textContent=$('play').disabled?'Advance time to replay growth':'Replay growth'
-  $('day').textContent='Day '+(1+Math.floor(round/4))+(p.dead?' · Lost':'')
+  $('day').textContent='Day '+(1+Math.floor(round/4))
   $('round').textContent='ROUND '+(round+1)
   $('clock').textContent=p.dead?'Closed':(ROUND-elapsed)/HOUR+'h left'
   $('health').textContent=current.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+current.votesCast+'/3 rounds'

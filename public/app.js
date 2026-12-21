@@ -84,7 +84,7 @@ async function load(plant=id){
     $('#vote').disabled=true
     const fresh=await api('plant',null,plant)
     id=plant
-    if(!data||data.plant!==id||fresh.round!==data.round){
+    if(!data||data.plant!==id||fresh.round!==data.round||fresh.start!==data.start){
       $('#nickname').value=''
       choice=null; $('#reason').value='';msg('')
       $('#remind').disabled=false;$('#remind').textContent='Remind me next round'
@@ -92,8 +92,8 @@ async function load(plant=id){
     data={...fresh,refreshAt:Date.now()+(fresh.pollMs||5000)};offset=data.now-Date.now()
     $('#one').classList.toggle('active',id===1)
     $('#two').classList.toggle('active',id===2)
-    $('#two').disabled=!data.second&&!data.result
-    $('#two').textContent=data.second?'Bud':data.result?'Plant a second seed':'Plant 2 · Day 7'
+    $('#two').hidden=!data.second&&!data.result
+    $('#two').textContent=data.second?'Bud':'Plant a second seed'
     $('#round').textContent='ROUND '+(data.round+1)
     ballot();challenge();tick()
   }catch(err){if(data)ballot();msg(err.message);updateAfter=Date.now()+10000}
@@ -131,7 +131,7 @@ function tick(){
   const p=simulate(data.state,Math.min(ROUND,ROUND-left))
   data.live=p
   showLight(p)
-  $('#day').textContent='Day '+(1+Math.floor(data.round/4))+' · '+(p.dead?'Lost':p.health<60?'Struggling':p.water<35?'Thirsty':p.water>76?'Soaked':p.growth>=90?'In bloom':'Growing')
+  $('#day').textContent='Day '+(1+Math.floor(data.round/4))
   $('#quip').textContent=remark(p,data.round,data.voice)
   $('#health').textContent=data.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+data.votesCast+'/3 votes'
   $('#meters').innerHTML=['Water','Light','Fertilizer'].map((name,i)=>{

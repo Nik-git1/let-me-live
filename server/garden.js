@@ -4,7 +4,7 @@ export const query = (db,sql,...params)=>db.prepare(sql).bind(...params)
 export const latest = (db,id)=>query(db,'SELECT * FROM checkpoints WHERE plant=? ORDER BY round DESC LIMIT 1',id).first()
 export const start = (db,id,now)=>query(db,
   "INSERT OR IGNORE INTO checkpoints (plant,round,start,state,outcome,result) VALUES(?,0,?,?,'Seed planted',NULL)",
-  id,Math.floor(now/300000)*300000,JSON.stringify(seed)).run()
+  id,Math.floor(now/1000)*1000,JSON.stringify(seed)).run()
 export const totals = async (db,id,round)=>Object.fromEntries((await query(db,
   'SELECT action,count(*) n FROM votes WHERE plant=? AND round=? GROUP BY action',id,round)
   .all()).results.map(v=>[v.action,v.n]))
