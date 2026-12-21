@@ -6,7 +6,7 @@ Open Terminal on your Mac and run these two lines.
     npm run owner -- --remote
 
 Check for “LIVE garden”. For local testing use `npm run db:migrate` and then
-`npm run owner` without the remote flag. Reset works on migration 0006. Plant messages need 0007.
+`npm run owner` without the remote flag. Use migration 0010 or later.
 To preview offline, open simulator.html and click Owner.
 
 ## Choose a number and press Return
@@ -25,7 +25,7 @@ the garden. Type `clear` to remove it. Players can dismiss the current notice.
 
 This permanently removes both plants, all votes, comments, growth history,
 old archives, cached totals, reminders, announcements and plant overrides.
-Automatic messages and the default vote threshold of 5 return. There is no
+Automatic messages and the default vote threshold of 1 return. There is no
 in-game undo. The database, table structure and Cloudflare configuration stay.
 
 Close game tabs first. Choose 3, then type `WIPE LIVE GARDEN` for production
@@ -34,17 +34,23 @@ The first person to open the game starts Day 1. Opening it yourself starts
 the clock too. Reload any old tabs before voting.
 
 Press Return on an empty message to cancel. Type `quit` to exit.
-Reload the game after a change or wait for the next five-minute check.
+Reload the game after a change or wait for the next update.
 
 ## Comments and advanced settings
 
 Up to three recent comments float around the plant automatically. The game
 filters spam, duplicates and common abusive messages in English, Hindi and
 Romanized Hindi. Rules can miss abuse or flag innocent text. Your accepted
-comment appears locally first. Shared comments refresh on demand after
-20 minutes. No owner selection is required.
+comment appears locally first. The icon beside each name shows the action chosen.
 
-At the main prompt, `refresh` expires the comment cache, `status` reads the
-settings again and `threshold 10` changes the shared vote count threshold.
-The default is 5. Valid values are 1–10000. Votes still count immediately
-toward the round result. These commands do not reset the garden.
+Type these commands at the main prompt. No deployment is needed.
+
+- `speed fast` is the default. Visible tabs check about every five seconds.
+  Each vote counts on the next read and a new comment refreshes the picks.
+- `speed slow` checks every five minutes, publishes after five votes or
+  five minutes, and caches comments for 20 minutes. Use it for heavier traffic.
+- `threshold 10` overrides the vote threshold until the next speed change
+  or reset. Valid values are 1–10000. Round settlement uses every vote.
+- `refresh` expires the comment list. `status` reads the settings again.
+
+Existing tabs pick up a speed change on their next check. Reload to switch sooner.

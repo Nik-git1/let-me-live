@@ -1,21 +1,12 @@
 import {remark} from './messages.js'
 import {replayGrowth} from './replay.js'
-import {renderBoard} from './picks.js'
+import {renderBoard,paths} from './picks.js'
 import {exposure,actions,simulate,ROUND} from './simulation.js'
 import {draw,showLight} from './scene.js'
 const $=s=>document.querySelector(s)
 const el=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e}
 const msg=t=>$('#message').textContent=t
 let id=1,data,offset=0,choice,loading=false,widget,lastFrame=0,updateAfter=0
-const paths={
- water:'M12 2Q7 10 5 13a7 7 0 1 0 14 0Q17 10 12 2Z',
- drain:'M3 9h18M5 5h14M12 12v9m-4-4 4 4 4-4',
- brighter:'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
- dim:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
- left:'M4 11a8 8 0 1 1 2 7M4 4v7h7', right:'M20 11A8 8 0 1 0 18 18M20 4v7h-7',
- feed:'M12 22v-8Q12 5 2 6q0 9 10 8Q11 3 22 2q1 10-10 12',
- wait:'M9 5H5v14h4ZM19 5h-4v14h4Z'
-}
 const buttons={}
 for(const [key,name] of Object.entries(actions)){
   const b=buttons[key]=el('button','')
@@ -64,12 +55,12 @@ async function refreshSummary(){
     const summary=await api('comments',null,id,'&round='+data.round+'&version='+encodeURIComponent(data.version))
     if(data!==current||voting)return
     if(summary.round!==data.round||summary.start!==data.start||summary.mine!==data.mine)return load()
-    Object.assign(data,summary,{refreshAt:Date.now()+300000})
+    Object.assign(data,summary,{refreshAt:Date.now()+(summary.pollMs||5000)})
     ballot()
-  }catch{ /* Retry later without discarding the last successful snapshot. */ }
+  }catch{current.refreshAt=Date.now()+15000}
   finally{refreshing=false}
 }
-setInterval(refreshSummary,30000)
+setInterval(refreshSummary,1000)
 document.addEventListener('visibilitychange',refreshSummary)
 $('#panel').addEventListener('toggle',e=>{
   if(e.newState==='open')refreshSummary()
@@ -98,7 +89,7 @@ async function load(plant=id){
       choice=null; $('#reason').value='';msg('')
       $('#remind').disabled=false;$('#remind').textContent='Remind me next round'
     }
-    data={...fresh,refreshAt:Date.now()+300000};offset=data.now-Date.now()
+    data={...fresh,refreshAt:Date.now()+(fresh.pollMs||5000)};offset=data.now-Date.now()
     $('#one').classList.toggle('active',id===1)
     $('#two').classList.toggle('active',id===2)
     $('#two').disabled=!data.second&&!data.result
@@ -121,7 +112,7 @@ $('form').onsubmit=async e=>{
   try{
     const {reason,myIdentity}=await api('vote',{round:data.round,action,name:$('#nickname').value,reason:$('#reason').value,token:widget!=null?turnstile.getResponse(widget):''})
     data={...data,mine:action,myIdentity,myReason:reason,votesCast:data.votesCast+1,
-      counts:{...data.counts,[action]:(data.counts[action]||0)+1},refreshAt:Date.now()+300000}
+      counts:{...data.counts,[action]:(data.counts[action]||0)+1},refreshAt:Date.now()+(data.pollMs||5000)}
     ballot()
     tick()
     msg('Vote recorded. Come back when the round ends.')

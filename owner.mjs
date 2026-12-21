@@ -25,6 +25,7 @@ try{
     console.log('1  Plant message       ','voice' in notice?(notice.voice||'Automatic'):'Available after migration 0007')
     console.log('2  Owner announcement  ',notice.message||'None')
     console.log('3  Wipe entire garden permanently')
+    console.log('Updates:',notice.fast?'fast':'slow','· Vote threshold:',notice.threshold,'· speed fast / speed slow')
     let input=(await menu.question('Choose 1–3, help or quit > ')).trim()
     if(input==='quit')break
     if(input==='help'){console.log(guide);continue}

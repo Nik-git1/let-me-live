@@ -3,13 +3,13 @@ import {selectComments} from '../public/picks.js'
 
 export async function board(db,id,round,known=''){
   const now=Math.floor(Date.now()/1000)
-  const {message,voice,revision,moderation,threshold,expires,payload}=await query(db,`
-    SELECT message,voice,revision,n.moderation,threshold,c.expires,
+  const {message,voice,revision,fast,moderation,threshold,expires,payload}=await query(db,`
+    SELECT message,voice,revision,fast,n.moderation,threshold,c.expires,
       CASE WHEN ? != n.moderation||':'||c.expires THEN c.payload END payload
     FROM notice n LEFT JOIN round_comments c
       ON c.plant=? AND c.round=? AND c.moderation=n.moderation AND c.expires>?
     WHERE n.id=1`,known,id,round,now).first()
-  const info={message,voice,revision,threshold}
+  const info={message,voice,revision,pollMs:fast?5000:300000,threshold}
   if(expires){
     const version=moderation+':'+expires
     return known===version?{...info,version}:{...info,version,reasons:selectComments(JSON.parse(payload))}

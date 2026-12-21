@@ -7,10 +7,14 @@ export function restart(){
     DELETE FROM reminders;
     DELETE FROM votes;
     DELETE FROM checkpoints;
-    INSERT OR REPLACE INTO notice(id) VALUES(1);`
+    INSERT OR REPLACE INTO notice(id,threshold) VALUES(1,1);`
 }
 
 export function settings(command){
+  if(command==='speed fast'||command==='speed slow'){
+    const fast=command==='speed fast'
+    return 'UPDATE notice SET moderation=moderation+1,fast='+(fast?1:0)+',threshold='+(fast?1:5)+' WHERE id=1'
+  }
   if(command==='refresh')return 'UPDATE notice SET moderation=moderation+1 WHERE id=1'
   if(/^threshold ([1-9]\d{0,3}|10000)$/.test(command))
     return 'UPDATE notice SET threshold='+Number(command.split(' ')[1])+' WHERE id=1'

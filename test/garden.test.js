@@ -86,7 +86,7 @@ test('automatic picks stay per pot, hide only text and reset wipes all garden da
   sql.exec(restart())
   for(const table of ['votes','checkpoints','comment_choices','round_counts','round_comments','reminders'])
     assert.equal(sql.prepare('SELECT COUNT(*) n FROM '+table).get().n,0,table)
-  assert.equal(sql.prepare('SELECT threshold FROM notice').get().threshold,5)
+  assert.equal(sql.prepare('SELECT threshold FROM notice').get().threshold,1)
   const fresh=await request()
   assert.deepEqual(fresh.counts,{})
   assert.equal(fresh.round,0)
@@ -125,6 +125,7 @@ test('announcement and filtered automatic picks respect owner controls',async t=
 test('shared counts lag, include my vote once, and publish on threshold or timeout',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
+  sql.exec(settings('speed slow'))
   const origin='http://localhost:8787'
   const get=async (cookie='',path='plant')=>(await worker.fetch(
     new Request(origin+'/api/'+path,{headers:{cookie}}),{DB})).json()
@@ -155,6 +156,7 @@ test('shared counts lag, include my vote once, and publish on threshold or timeo
 test('cached picks expire, recent list stays short and moderation invalidates it',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
+  sql.exec(settings('speed slow'))
   assert.deepEqual(await comments(DB,1,0),[])
   const insert=sql.prepare("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,?,'wait',?)")
   for(let i=1;i<=30;i++)insert.run(String(i),'Garden note '+i)
@@ -174,6 +176,7 @@ test('cached picks expire, recent list stays short and moderation invalidates it
 test('short garden notes can be picked and an owner refresh replaces an empty snapshot',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
+  sql.exec(settings('speed slow'))
   assert.deepEqual(await comments(DB,1,0),[])
   sql.exec("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'a','water','aise hi'),(1,0,'b','wait','ok'),(1,0,'c','wait','12345')")
   assert.deepEqual(await comments(DB,1,0),[])
@@ -220,4 +223,21 @@ test('display name is optional, filtered and does not change voter identity',asy
   sql.exec(settings('refresh'))
   const [row]=await comments(DB,1,0)
   assert.deepEqual(row,{name:'निक',reason:'Pip is thirsty',action:'water',choice:'auto'})
+})
+
+test('fast mode refreshes the cached list and shared count on the very next read',async t=>{
+  const {sql,DB}=database(t)
+  for(const migration of migrations)sql.exec(migration)
+  const get=async path=>(await worker.fetch(new Request('https://example.org/api/'+path),{DB})).json()
+  const first=await get('plant')
+  assert.equal(first.pollMs,5000)
+  sql.exec("INSERT INTO votes(plant,round,voter,action,reason) VALUES(1,0,'a','feed','Time to eat')")
+  const next=await get('comments?round=0&version='+first.version)
+  assert.deepEqual(next.counts,{feed:1})
+  assert.equal(next.reasons[0].action,'feed')
+  assert.notEqual(first.version,next.version)
+  sql.exec(settings('speed slow'))
+  assert.equal((await get('plant')).pollMs,300000)
+  sql.exec(settings('speed fast'))
+  assert.equal((await get('plant')).pollMs,5000)
 })
