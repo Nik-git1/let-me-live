@@ -32,3 +32,17 @@ export async function advance(db,id,now) {
   }
   return row
 }
+
+// Only shared display counts can lag. Settlement still uses totals() over saved votes.
+export async function displayCounts(db,id,round,threshold,mine){
+  const snapshot=await query(db,'SELECT * FROM round_counts WHERE plant=? AND round=?',id,round).first()
+  if(!snapshot)return {}
+  if(snapshot.pending && (snapshot.pending>=threshold || snapshot.updated+300<=Date.now()/1000)){
+    await query(db,`UPDATE round_counts SET published=live,through_id=last_id,pending=0,updated=unixepoch()
+      WHERE plant=? AND round=? AND through_id=? AND pending>0`,id,round,snapshot.through_id).run()
+    return JSON.parse(snapshot.live)
+  }
+  const counts=JSON.parse(snapshot.published)
+  if(mine && mine.vote_id>snapshot.through_id)counts[mine.action]=(counts[mine.action]||0)+1
+  return counts
+}

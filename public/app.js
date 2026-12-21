@@ -23,8 +23,8 @@ for(const [key,name] of Object.entries(actions)){
   b.onclick=()=>{choice=key; ballot()}
   $('#choices').append(b)
 }
-async function api(path,body,plant=id){
-  const res=await fetch('/api/'+path+'?plant='+plant,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+async function api(path,body,plant=id,extra=""){
+  const res=await fetch('/api/'+path+'?plant='+plant+extra,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
   const value=await res.json()
   if(!res.ok)throw Error(value.error)
   return value
@@ -52,26 +52,37 @@ function renderComments(){
   renderBoard(data.message,data.reasons,data.revision)
   const box=$('#comments')
   box.replaceChildren()
+  if(data.myReason){
+    const own=data.myReason.replace(/\s+/g,' ')
+    const pick=data.reasons.find(r=>r.action===data.mine&&r.reason===own)?.choice
+    const label={auto:'Garden pick',featured:'Featured',top:'Owner pick'}[pick]
+    box.append(el('p','You · '+(label?label+' · ':'')+actions[data.mine]+' · '+data.myReason))
+  }
   for(const picks of [true,false]){
-    const rows=data.reasons.filter(r=>!!r.choice===picks)
+    const rows=data.reasons.filter(r=>!!r.choice===picks&&!(r.action===data.mine&&r.reason===data.myReason?.replace(/\s+/g,' ')))
     if(!rows.length)continue
-    box.append(el('h2',picks?'Top comments':'This round'))
+    box.append(el('h2',picks?'Top comments':'Recent comments'))
     for(const r of rows)box.append(el('p',(r.choice==='featured'?'★ ':'')+actions[r.action]+' · '+r.reason))
   }
 }
-async function refreshComments(){
-  if(!data||document.hidden)return
+let voting=false,refreshing=false
+async function refreshSummary(){
+  if(!data||document.hidden||voting||refreshing||loading||Date.now()<data.refreshAt)return
   const current=data
+  refreshing=true
   try{
-    const {message,reasons,revision}=await api('comments')
-    if(data!==current)return
-    Object.assign(data,{message,reasons,revision})
-    renderComments()
-  }catch{ /* Keep the last successful response while offline. */ }
+    const summary=await api('comments',null,id,'&round='+data.round+'&version='+encodeURIComponent(data.version))
+    if(data!==current||voting)return
+    if(summary.round!==data.round||summary.start!==data.start||summary.mine!==data.mine)return load()
+    Object.assign(data,summary,{refreshAt:Date.now()+300000})
+    ballot()
+  }catch{ /* Retry later without discarding the last successful snapshot. */ }
+  finally{refreshing=false}
 }
-setInterval(refreshComments,60000)
+setInterval(refreshSummary,30000)
+document.addEventListener('visibilitychange',refreshSummary)
 $('#panel').addEventListener('toggle',e=>{
-  if(e.newState==='open')refreshComments()
+  if(e.newState==='open')refreshSummary()
 })
 function showRemark(p){
   const featured=data.reasons.find(r=>r.choice==='featured')||data.reasons.find(r=>r.choice==='auto')
@@ -93,7 +104,7 @@ function challenge(){
   widget=turnstile.render('#check',{sitekey:data.siteKey,size:'flexible',appearance:'interaction-only'})
 }
 async function load(plant=id){
-  if(loading)return
+  if(loading||voting)return
   loading=true
   try{
     $('#vote').disabled=true
@@ -103,7 +114,7 @@ async function load(plant=id){
       choice=null; $('#reason').value='';msg('')
       $('#remind').disabled=false;$('#remind').textContent='Remind me next round'
     }
-    data=fresh;offset=data.now-Date.now()
+    data={...fresh,refreshAt:Date.now()+300000};offset=data.now-Date.now()
     $('#one').classList.toggle('active',id===1)
     $('#two').classList.toggle('active',id===2)
     $('#two').disabled=!data.second&&!data.result
@@ -119,15 +130,21 @@ $('#two').onclick=async()=>{
 }
 $('form').onsubmit=async e=>{
   e.preventDefault()
+  if(voting||loading||!data||data.mine||!choice)return
+  voting=true
+  const action=choice
   $('#vote').disabled=true
   try{
-    await api('vote',{round:data.round,action:choice,reason:$('#reason').value,token:widget!=null?turnstile.getResponse(widget):''})
-    await load()
+    const {reason}=await api('vote',{round:data.round,action,reason:$('#reason').value,token:widget!=null?turnstile.getResponse(widget):''})
+    data={...data,mine:action,myReason:reason,votesCast:data.votesCast+1,
+      counts:{...data.counts,[action]:(data.counts[action]||0)+1},refreshAt:Date.now()+300000}
+    ballot()
+    tick()
     msg('Vote recorded. Come back when the round ends.')
   }catch(err){
     if(widget!=null)turnstile.reset(widget)
     $('#vote').disabled=false;msg(err.message)
-  }
+  }finally{voting=false}
 }
 function tick(){
   if(!data)return
@@ -161,7 +178,7 @@ const dialog=$('dialog')
 $('#close').onclick=()=>dialog.close()
 $('#help').onclick=()=>{
   $('h2').textContent='How to grow together'
-  $('#content').textContent='Everyone cares for the same plant. Pick one action per plant every six hours. Each action gets its percentage of the full dose. Opposite votes cancel each other. Leave it be reduces every dose. Aim for 35–76% water, 35–78% light and 10–65% fertilizer. Tilt left toward the window for more light or right for shade. The stem bends gradually. Fertilize adds up to 12 points per round. Vote in three rounds on a plant to see its health. After seven days your plant gets a result and a second pot unlocks. Even if Pip dies, you can return on day seven.'
+  $('#content').textContent='Everyone cares for the same plant. Pick one action per plant every six hours. Watch how the plant responds to the group’s choices. Vote in three rounds to reveal its health. Come back on day seven to see the result and unlock a second pot.'
   dialog.showModal()
 }
 $('#journal').onclick=async()=>{

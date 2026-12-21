@@ -68,7 +68,7 @@ For manual updates use `npx wrangler deploy`. For automatic deployment, push thi
 
 ## Timing and limitations
 
-- The scheduled handler wakes every five minutes to check both pots and deliver one-shot reminders. Votes resolve only at six hours per pot. If an invocation is late, a request also resolves missed rounds in order. Checkpoint uniqueness protects against concurrent settlement. An active viewer refreshes at the boundary and on returning to the tab. Vote totals refresh on reload, focus or submission.
+- The scheduled handler wakes every five minutes to check both pots and deliver one-shot reminders. Votes resolve only at six hours per pot. If an invocation is late, a request also resolves missed rounds in order. Checkpoint uniqueness protects against concurrent settlement. An active viewer refreshes at the boundary and on returning to the tab. Each accepted vote is counted locally on confirmation. Shared totals use a rolling tally and round settlement reads the original votes.
 - Each pot has 28 rounds to its first assessment. A surviving plant keeps growing. Pip unlocks the second pot even if it died before assessment. The journal replays up to 120 checkpoints. Plant balance is fictional. Left unattended the plant can die before day seven.
 - The anonymous cookie blocks ordinary repeat votes on the same browser profile. Clearing cookies or using other profiles bypasses it. Turnstile limits bots. Reasons have a basic word and link filter. Add abuse controls and moderation before a large public launch.
 - Reminders use a payload-free Web Push and store the endpoint until delivery or expiry. One pending reminder per endpoint. Sends up to 18 per run, retries transient errors for an hour. Supported endpoint hosts are in push.js. For high traffic use a queue. Protect D1 access as endpoints are private.
@@ -76,9 +76,11 @@ For manual updates use `npx wrangler deploy`. For automatic deployment, push thi
 
 ## Owner controls
 
+Read the [step-by-step owner guide](OWNER.md) or run `npm run owner -- --help` without connecting to Cloudflare.
+
 Run `npm run owner -- --remote` in this folder on a Mac signed into Wrangler with D1 write access. Omit `-- --remote` for local testing. Apply the database migrations first. There is no public admin endpoint.
 
-Use the number beside a comment. For example, `featured 3` floats comment 3 above its plant, alternating with the usual plant voice every eight seconds. Each pot has one featured comment. Use `top 3` to select a favorite, `hidden 3` to hide the text while keeping the vote, or `clear 3` to remove the selection. The vote panel shows up to three picks, featured first and then newest picks. Picks carry across rounds. Open the panel or wait up to a minute to refresh. Use next and back to browse and quit to exit.
+Use the number beside a comment. For example, `featured 3` floats comment 3 above its plant, alternating with the usual plant voice every eight seconds. Each pot has one featured comment. Use `top 3` to select a favorite, `hidden 3` to hide the text while keeping the vote, or `clear 3` to remove the selection. The vote panel shows up to three picks, featured first and then newest picks. Picks apply to the current round only. Active tabs check for changes every five minutes. Use next and back to browse and quit to exit.
 
 The reset command asks for RESET BOTH before archiving votes, picks and checkpoints under negative plant IDs. Save the printed IDs for recovery. The next visit starts Pip on Day 1. Reload any open game tabs after resetting.
 
@@ -86,4 +88,10 @@ The reset command asks for RESET BOTH before archiving votes, picks and checkpoi
 
 Open simulator.html and choose Owner for an offline demo. Edit the announcement, switch automatic picks on or off and change the sample dropdowns. Reload to restore the examples.
 
-After migrations 0004 and 0005 and deployment, use the owner menu. Enter `announce Pip needs a little sunshine!` to set or replace the shared announcement (160 characters maximum), or `unannounce` to remove it. Use `auto off` for manual highlights only or `auto on` to fill unused slots from recent comments in each current round. These settings apply to both plants and survive a garden reset. Manual highlights take priority. The filter uses simple rules for duplicates, links, spam and some profanity. Review comments regularly. Hiding an individual vote does not hide identical text submitted by another voter.
+After migration 0006 and deployment, use the owner menu. Enter `announce Pip needs a little sunshine!` to set or replace the shared announcement (160 characters maximum), or `unannounce` to remove it. Use `auto off` for manual highlights only or `auto on` to fill unused slots from recent comments in each current round. These settings apply to both plants and survive a garden reset. Manual highlights take priority. The filter uses simple rules for duplicates, links, spam and some profanity. Review comments regularly. Hiding an individual vote does not hide identical text submitted by another voter.
+
+### Shared counts and comments
+
+Enter `threshold 10` in the owner menu to publish shared totals after ten new votes per plant and round. The default is 5, and the valid range is 1–10000. A read publishes pending votes after five minutes even below the threshold. A voter sees their own vote immediately after successful submission, including on reload. Background tabs catch up when visible. Neither threshold nor cache changes affect settlement.
+
+Each plant and round has a 20-minute D1 cache. On a miss the Worker considers up to 12 recent unmoderated comments plus owner picks and shows at most three highlights and five recent comments. The voter's own comment appears first in their vote panel. Moderation invalidates the cache for the next read. Unchanged comment lists are omitted from summary responses.

@@ -139,7 +139,7 @@ label input{width:92px;padding:5px 12px}
 <div class="line"><b id="round"></b></div>
 <h1>Simulate votes</h1>
 <p>Vote in three completed rounds to reveal health. Enter counts for each action. Votes take effect at the six-hour mark.</p>
-<p>Tilt left for more light or right for shade. Fertilize adds up to 12 points. Aim for 10–65% fertilizer.</p><div id="votes"></div>
+<p>Tilt left for more light or right for shade.</p><div id="votes"></div>
 <div><button id="random">Random votes</button><button id="clear">Clear</button></div>
 <label><span>Repeat counts on skipped rounds</span><input type="checkbox" style="width:auto" id="repeat"></label>
 <p id="forecast" role="status"></p>
@@ -344,7 +344,7 @@ function selectComments(rows,automatic){
     if(choice==='top'||choice==='featured')picks.push(item)
     else{
       recent.push(item)
-      if(text.length>=8&&text.length<=84&&/\p{L}/u.test(text))candidates.push(item)
+      if(text.length>=3&&text.length<=100&&/\p{L}/u.test(text))candidates.push(item)
     }
   }
   if(automatic){

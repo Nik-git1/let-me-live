@@ -12,11 +12,15 @@ export function moderate(id,choice){
 // Archive both pots under unused negative IDs. Keep every vote and checkpoint.
 export function restart(stamp){
   if(!Number.isSafeInteger(stamp)||stamp<=0)throw Error('Invalid archive ID')
-  return ['comment_choices','votes','checkpoints'].map(table=>
+  return ['round_comments','round_counts','comment_choices','votes','checkpoints'].map(table=>
     `UPDATE ${table} SET plant=-${stamp}-plant WHERE plant IN (1,2);`).join('\n')
 }
 
 export function settings(command){
+  if(command==='refresh')return 'UPDATE notice SET moderation=moderation+1 WHERE id=1'
+  if(/^threshold ([1-9]\d{0,3}|10000)$/.test(command))
+    return 'UPDATE notice SET threshold='+Number(command.split(' ')[1])+' WHERE id=1'
+  if(command.startsWith('threshold'))throw Error('Use threshold 1–10000.')
   if(command==='auto on'||command==='auto off')
     return 'UPDATE notice SET automatic='+(command==='auto on'?1:0)+' WHERE id=1'
   if(command==='unannounce')return "UPDATE notice SET revision=revision+1,message='' WHERE id=1"

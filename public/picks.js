@@ -10,7 +10,7 @@ export function selectComments(rows,automatic){
     if(choice==='top'||choice==='featured')picks.push(item)
     else{
       recent.push(item)
-      if(text.length>=8&&text.length<=84&&/\p{L}/u.test(text))candidates.push(item)
+      if(text.length>=3&&text.length<=100&&/\p{L}/u.test(text))candidates.push(item)
     }
   }
   if(automatic){

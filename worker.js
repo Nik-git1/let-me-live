@@ -1,7 +1,7 @@
 import {board} from './server/comments.js'
 import {actions,ROUND,simulate} from './public/simulation.js'
 import {validEndpoint,sendReminders} from './push.js'
-import {advance,history,latest,query,start,totals} from './server/garden.js'
+import {advance,history,latest,query,start,displayCounts} from './server/garden.js'
 
 const localHost = host=>['localhost','127.0.0.1','[::1]'].includes(host)
 async function verify(env,token,host) {
@@ -39,22 +39,25 @@ export default {
       await start(db,2,Date.now())
       return reply({ok:true})
     }
-    if(pathname==='/api/comments' && !post){
-      const current=await latest(db,id)
-      return reply(current?await board(db,id,current.round):{message:"",reasons:[]})
-    }
     const row = await advance(db,id,Date.now())
     if (!row) return error('Plant unavailable.',404)
     const {round,state}=row
     const end = row.start+ROUND
-    const mine = await query(db,'SELECT action FROM votes WHERE plant=? AND round=? AND voter=?',id,round,voter).first()
+    const mine = await query(db,`SELECT v.rowid vote_id,action,
+      CASE WHEN choice='hidden' THEN '' ELSE reason END reason
+      FROM votes v LEFT JOIN comment_choices USING(plant,round,voter)
+      WHERE v.plant=? AND v.round=? AND v.voter=?`,id,round,voter).first()
     const push = env.VAPID_PRIVATE && env.VAPID_PUBLIC
-    if (pathname==='/api/plant' && !post) {
+    if (!post && (pathname==='/api/plant'||pathname==='/api/comments')) {
+      const known=pathname==='/api/comments' && searchParams.get('round')===String(round)
+        ? searchParams.get('version')||'' : ''
+      const {threshold,...notes}=await board(db,id,round,known)
+      const counts=await displayCounts(db,id,round,threshold,mine)
+      const summary={round,start:row.start,counts,...notes,mine:mine?.action,myReason:mine?.reason}
+      if(pathname==='/api/comments')return reply(summary)
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
-      const counts = await totals(db,id,round)
-      const {message,revision,reasons}=await board(db,id,round)
       const second = id===2 || !!await latest(db,2)
-      return reply({...row,now:Date.now(),end,counts,votesCast,message,revision,reasons,mine:mine?.action,second,
+      return reply({...row,now:Date.now(),end,...summary,votesCast,second,
         siteKey:env.TURNSTILE_SITE_KEY,publicKey:push})
     }
     if (pathname==='/api/history' && !post) return reply(await history(db,id))
@@ -75,6 +78,6 @@ export default {
     if (!await verify(env,body.token,hostname)) return error('Verification failed. Try again.',403)
     const saved = await query(db,`INSERT OR IGNORE INTO votes (plant,round,voter,action,reason)
       SELECT ?,?,?,?,? WHERE unixepoch() < ?`,id,round,voter,body.action,reason,end/1000).run()
-    return saved.meta.changes ? reply({ok:true}) : error('Round closed or already voted.',409)
+    return saved.meta.changes ? reply({ok:true,reason}) : error('Round closed or already voted.',409)
   }
 }
