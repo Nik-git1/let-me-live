@@ -1,3 +1,4 @@
+import {cleanComment} from './public/picks.js'
 import {board} from './server/comments.js'
 import {actions,ROUND,simulate} from './public/simulation.js'
 import {validEndpoint,sendReminders} from './push.js'
@@ -53,7 +54,7 @@ export default {
         ? searchParams.get('version')||'' : ''
       const {threshold,...notes}=await board(db,id,round,known)
       const counts=await displayCounts(db,id,round,threshold,mine)
-      const summary={round,start:row.start,counts,...notes,mine:mine?.action,myReason:mine?.reason}
+      const summary={round,start:row.start,counts,...notes,mine:mine?.action,myReason:cleanComment(mine?.reason)}
       if(pathname==='/api/comments')return reply(summary)
       const {votesCast}=await query(db,'SELECT count(*) votesCast FROM votes WHERE plant=? AND voter=?',id,voter).first()
       const second = id===2 || !!await latest(db,2)
@@ -72,8 +73,9 @@ export default {
     }
     if (mine) return error('Already voted.',409)
     if (!Object.hasOwn(actions,body.action) || typeof body.action!=='string') return error('Unknown action')
-    const reason = String(body.reason||'').normalize('NFKC').trim()
-    if (reason.length>100 || /https?:|www\.|[<>]|\b(fuck\w*|shit\w*|asshole|bitch|chutiya|madarchod|bhenchod|bhosdi\w*)\b/i.test(reason))
+    const raw=String(body.reason??'').trim()
+    const reason=cleanComment(raw)
+    if(raw&&!reason)
       return error('Please keep it friendly, under 100 characters and link-free.')
     if (!await verify(env,body.token,hostname)) return error('Verification failed. Try again.',403)
     const saved = await query(db,`INSERT OR IGNORE INTO votes (plant,round,voter,action,reason)

@@ -1,10 +1,12 @@
+import {remark} from './messages.js'
+import {replayGrowth} from './replay.js'
 import {renderBoard} from './picks.js'
-import {exposure,remark,actions,simulate,ROUND} from './simulation.js'
+import {exposure,actions,simulate,ROUND} from './simulation.js'
 import {draw,showLight} from './scene.js'
 const $=s=>document.querySelector(s)
 const el=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;return e}
 const msg=t=>$('#message').textContent=t
-let id=1,data,offset=0,choice,loading=false,widget,preview,lastFrame=0,updateAfter=0
+let id=1,data,offset=0,choice,loading=false,widget,lastFrame=0,updateAfter=0
 const paths={
  water:'M12 2Q7 10 5 13a7 7 0 1 0 14 0Q17 10 12 2Z',
  drain:'M3 9h18M5 5h14M12 12v9m-4-4 4 4 4-4',
@@ -49,21 +51,9 @@ function ballot(){
   renderComments()
 }
 function renderComments(){
-  renderBoard(data.message,data.reasons,data.revision)
-  const box=$('#comments')
-  box.replaceChildren()
-  if(data.myReason){
-    const own=data.myReason.replace(/\s+/g,' ')
-    const pick=data.reasons.find(r=>r.action===data.mine&&r.reason===own)?.choice
-    const label={auto:'Garden pick',featured:'Featured',top:'Owner pick'}[pick]
-    box.append(el('p','You · '+(label?label+' · ':'')+actions[data.mine]+' · '+data.myReason))
-  }
-  for(const picks of [true,false]){
-    const rows=data.reasons.filter(r=>!!r.choice===picks&&!(r.action===data.mine&&r.reason===data.myReason?.replace(/\s+/g,' ')))
-    if(!rows.length)continue
-    box.append(el('h2',picks?'Top comments':'Recent comments'))
-    for(const r of rows)box.append(el('p',(r.choice==='featured'?'★ ':'')+actions[r.action]+' · '+r.reason))
-  }
+  const rows=data.reasons.filter(row=>row.reason!==data.myReason)
+  if(data.myReason)rows.unshift({reason:data.myReason,action:data.mine})
+  renderBoard(data.message,rows.slice(0,3),data.revision)
 }
 let voting=false,refreshing=false
 async function refreshSummary(){
@@ -84,13 +74,6 @@ document.addEventListener('visibilitychange',refreshSummary)
 $('#panel').addEventListener('toggle',e=>{
   if(e.newState==='open')refreshSummary()
 })
-function showRemark(p){
-  const featured=data.reasons.find(r=>r.choice==='featured')||data.reasons.find(r=>r.choice==='auto')
-  const show=featured && Math.floor(Date.now()/8000)%2
-  const quip=$('#quip')
-  quip.classList.toggle('featured',!!show)
-  quip.textContent=show?'★ “'+featured.reason+'”':remark(p,data.round)
-}
 function challenge(){
   if(!data.siteKey || data.mine || data.state.dead)return
   if(!window.turnstile){
@@ -157,7 +140,7 @@ function tick(){
   data.live=p
   showLight(p)
   $('#day').textContent='Day '+(1+Math.floor(data.round/4))+' · '+(p.dead?'Lost':p.health<60?'Struggling':p.water<35?'Thirsty':p.water>76?'Soaked':p.growth>=90?'In bloom':'Growing')
-  showRemark(p)
+  $('#quip').textContent=remark(p,data.round,data.voice)
   $('#health').textContent=data.votesCast>=3?'Health · '+Math.round(p.health)+'%':'Health locked · '+data.votesCast+'/3 votes'
   $('#meters').innerHTML=['Water','Light','Fertilizer'].map((name,i)=>{
     const value=Math.round([p.water,exposure(p),p.food][i])
@@ -169,7 +152,7 @@ function tick(){
 function frame(t){
   if(data?.live && t-lastFrame>65){
     lastFrame=t
-    draw(preview||data.live,matchMedia('(prefers-reduced-motion: reduce)').matches?0:t/1000,
+    draw(data.live,matchMedia('(prefers-reduced-motion: reduce)').matches?0:t/1000,
       Date.now()+offset-data.start<6000?data.outcome.split(' ')[0].toLowerCase():null)
   }
   requestAnimationFrame(frame)
@@ -183,16 +166,20 @@ $('#help').onclick=()=>{
 }
 $('#journal').onclick=async()=>{
   try{
+    const current=data
+    if(!current)return
     const list=await api('history')
+    if(data!==current||dialog.open)return
     $('h2').textContent=(id===1?'Pip':'Bud')+'’s journal'
     const replay=el('button','Replay growth')
-    replay.disabled=list.length<2
-    replay.onclick=async()=>{
+    const elapsed=Math.max(0,Date.now()+offset-data.start)
+    if(!list.length||list.length===1&&elapsed<1000){
+      replay.disabled=true
+      replay.textContent='Growth starts after planting'
+    }
+    replay.onclick=()=>{
       dialog.close()
-      for(const entry of list.slice().reverse()){
-        preview=entry.state;await new Promise(r=>setTimeout(r,Math.max(80,4500/list.length)))
-      }
-      preview=null
+      replayGrowth(list,elapsed)
     }
     $('#content').replaceChildren(replay,...list.map(r=>el('p',(r.round?'Round '+r.round+' · ':'')+r.outcome+(data.votesCast>=3?' · Health '+Math.round(r.state.health)+'%':''))))
     dialog.showModal()

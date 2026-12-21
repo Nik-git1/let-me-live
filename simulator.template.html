@@ -19,14 +19,14 @@ label input{width:92px;padding:5px 12px}
 <header><strong>let-me-live · sim</strong><button id="edit" popovertarget="editor">Owner</button><button id="reset">Reset garden</button></header>
 <main>
 <aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
-<details id="board" open hidden><summary>Garden notes</summary><div class="notes"></div></details>
+<div id="board" aria-label="Garden comments"></div>
 <div class="garden">
 <nav><button id="pip">Pip</button><button id="bud">Bud · Day 7</button><span id="day"></span></nav>
 <div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div><canvas width="840" height="960" aria-label="Your plant"></canvas><div id="quip"></div></div>
 <div class="status"><div id="tilt"></div><div id="health"></div><div id="stats"></div></div>
 <div class="controls"><button id="hour">+1 hour</button><button id="next">End round</button><button id="dayJump">+24 hours</button><button id="week">Finish week</button></div>
 <p id="result"></p>
-<div id="log" popover><button class="dismiss" popovertarget="log" aria-label="Close">×</button><h2>Journal</h2><div id="history"></div></div>
+<div id="log" popover><button class="dismiss" popovertarget="log" aria-label="Close">×</button><h2>Journal</h2><button id="play">Replay growth</button><div id="history"></div></div>
 </div>
 <div class="dock"><button id="journal" popovertarget="log">Journal</button><button class="vote-open" popovertarget="panel">Vote · <span id="clock"></span></button></div><section id="panel" popover><button class="dismiss" popovertarget="panel" aria-label="Close">×</button>
 <div class="line"><b id="round"></b></div>
@@ -46,14 +46,15 @@ label input{width:92px;padding:5px 12px}
 <p>Offline samples only. Changes appear immediately.</p>
 <label for="notice">Announcement</label>
 <input id="notice" maxlength="160" value="Pip made it through the night! Thanks for keeping the soil damp.">
-<label>Automatic picks<input id="automatic" type="checkbox" checked></label>
-<div id="samples"></div>
+<label for="voice">Plant message</label>
+<input id="voice" maxlength="80" placeholder="Leave blank for automatic messages">
+<p>Comments appear automatically. Reset garden clears this offline preview.</p>
 <button class="primary" popovertarget="editor">Done</button>
 </section>
 <script type="module">
 // garden engine
 const $=id=>document.getElementById(id)
-const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[]})
+const pot=()=>({state:seed,start:now,round:0,votesCast:0,counts:{},history:[],frames:[{round:0,state:seed}]})
 let now=0
 const pots=[pot()]
 let current=pots[0]
@@ -88,6 +89,8 @@ function advanceTime(ms){
       const counts=plant.state.dead?{}:plant.counts
       if(Object.values(counts).some(n=>n>0))plant.votesCast++
       Object.assign(plant,nextRound(plant,counts))
+      plant.frames.unshift({state:plant.state,round:plant.round})
+      plant.frames.length=Math.min(120,plant.frames.length)
       plant.history.unshift('Round '+plant.round+' · '+plant.outcome)
       if(plant.state.dead || !$('repeat').checked || now<plant.start+ROUND)plant.counts={}
     }
@@ -102,7 +105,9 @@ function render(){
   $('bud').classList.toggle('active',current===pots[1])
   $('bud').disabled=!pots[0].result
   $('bud').textContent=pots[1]?'Bud':pots[0].result?'Plant Bud':'Bud · Day 7'
-  previewQuip(p,round)
+  $('quip').textContent=remark(p,round,$('voice').value.trim())
+  $('play').disabled=round===0&&!elapsed
+  $('play').textContent=$('play').disabled?'Advance time to replay growth':'Replay growth'
   $('day').textContent='Day '+(1+Math.floor(round/4))+(p.dead?' · Lost':'')
   $('round').textContent='ROUND '+(round+1)
   $('clock').textContent=p.dead?'Closed':(ROUND-elapsed)/HOUR+'h left'
@@ -139,40 +144,15 @@ const samples=[
   ['feed','Breakfast for our tiny roommate!'],
   ['water','One sip for Pip, please.'],
   ['dim','Visit www.spam.example']
-].map(([action,reason])=>({action,reason,choice:null}))
-let picks=[],floating=true
-function previewQuip(p,round){
-  const pick=picks.find(r=>r.choice==='featured'||r.choice==='auto')
-  $('quip').classList.toggle('featured',!!pick&&floating)
-  $('quip').textContent=pick&&floating?'★ “'+pick.reason+'”':remark(p,round)
+].map(([action,reason])=>({action,reason}))
+$('play').onclick=()=>{
+  $('log').hidePopover()
+  replayGrowth(current.frames,now-current.start)
 }
 function previewNotes(){
-  const rows=[...samples].sort((a,b)=>rank(a)-rank(b))
-  picks=selectComments(rows,$('automatic').checked)
-  renderBoard($('notice').value.trim(),picks)
-  floating=true
+  renderBoard($('notice').value.trim(),selectComments(samples))
   render()
 }
-function rank(r){return r.choice==='featured'?0:r.choice==='top'?1:2}
-for(const sample of samples){
-  const label=document.createElement('label')
-  const select=document.createElement('select')
-  for(const value of ['auto','featured','top','hidden'])select.add(new Option(value,value))
-  sample.select=select
-  select.onchange=()=>{
-    if(select.value==='featured')for(const other of samples){
-      if(other!==sample&&other.choice==='featured'){other.choice=null;other.select.value='auto'}
-    }
-    sample.choice=select.value==='auto'?null:select.value
-    previewNotes()
-  }
-  label.append(sample.reason,select)
-  $('samples').append(label)
-}
-$('notice').oninput=$('automatic').onchange=previewNotes
+$('notice').oninput=$('voice').oninput=previewNotes
 previewNotes()
-setInterval(()=>{
-  floating=!floating
-  previewQuip(simulate(current.state,now-current.start),current.round)
-},8000)
 </script>

@@ -12,7 +12,7 @@
 <header><strong>let-me-live</strong><button id="help" aria-label="How to play">?</button></header>
 <main>
 <aside id="announcement" hidden><b>📢 Owner</b><span></span><button aria-label="Dismiss announcement">×</button></aside>
-<details id="board" open hidden><summary>Garden notes</summary><div class="notes"></div></details>
+<div id="board" aria-label="Garden comments"></div>
 <div class="garden">
 <nav><button id="one">Pip</button><button id="two" disabled>Plant 2 · Day 7</button><span id="day"></span></nav>
 <div class="scene" id="wall"><div class="sun">☀ <span>Light from left</span> ↘</div>
@@ -32,7 +32,7 @@
 </form>
 <div id="after" hidden><button id="remind" class="primary">Remind me next round</button></div>
 <div role="status" id="message"></div>
-<div id="comments"></div>
+
 </section>
 </main>
 <dialog><button id="close" aria-label="Close">×</button><h2></h2><div id="content"></div></dialog>

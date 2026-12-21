@@ -1,30 +1,32 @@
-export function selectComments(rows,automatic){
-  const seen=new Set(), picks=[], recent=[], candidates=[]
-  for(const {action,reason,choice} of rows){
-    const text=reason.normalize('NFKC').trim().replace(/\s+/g,' ')
-    const key=text.toLowerCase()
-    if(!text||choice==='hidden'||seen.has(key)||text.length>100||
-      /[<>@]|https?:|www\.|\w+\.\w{2,}\b|\d{7}|(.)\1{5}|\b(fuck\w*|shit\w*|asshole|bitch|chutiya|madarchod|bhenchod|bhosdi\w*)\b/i.test(text))continue
+// Shared by vote validation, cached public responses and the offline simulator.
+export function cleanComment(value){
+  const text=String(value??'').normalize('NFKC').replace(/\p{Cf}/gu,'').trim().replace(/\s+/g,' ')
+  if(!text||text.length>100||/[<>@]|https?:|www\.|\w+\.\w{2,}\b|\d{7}|(.)\1{5}/i.test(text))return ''
+  const folded=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/(?<=[a-z])!(?=[a-z])/g,'i').replace(/[013457$]/g,ch=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','$':'s'})[ch])
+  const words=folded.replace(/[^a-z]+/g,' ').trim()
+  const joined=words.replaceAll(' ','').replace(/([a-z])\1+/g,'$1')
+  if(/fuck|fukyou|fckyou|shit|ashole|bitch|bastard|motherf|suckmydick|kilyourself|rapeyou|madar(ch|c)od|maderchod|ma(a)?kichut|bh?[ae]h?[ae]?n(ch|c)od|bhos?d[ia]|chut[iy]+[ay]|chutya|gandu|gandmara|marjao|terimaki/.test(joined))return ''
+  if(/\b(asshole|cunt|dick|kys|mc|bc|bkl|bsdk|chut|lund|lawda|lauda|randi|harami|kamina|kamine|kutte|go die|kill yourself|mar ja)\b/.test(words))return ''
+  const hindi=text.replace(/[^\u0900-\u097f]/g,'').replace(/़/g,'')
+  if(/मादरचोद|माँ?कीचूत|बह[िन]?न?चोद|भोस[डड़]ी|च[ूु]तिया|गांड|गाँड|हरामी|कमीना|रंडी|लौड[ेा]|मरजा|खुदकोमार/.test(hindi))return ''
+  return text
+}
+
+export function selectComments(rows){
+  const seen=new Set(),picks=[],candidates=[]
+  for(const row of rows){
+    const reason=cleanComment(row.reason)
+    const key=reason.toLowerCase()
+    if(row.choice==='hidden'||reason.length<3||!/\p{L}/u.test(reason)||seen.has(key))continue
     seen.add(key)
-    const item={action,reason:text,choice}
-    if(choice==='top'||choice==='featured')picks.push(item)
-    else{
-      recent.push(item)
-      if(text.length>=3&&text.length<=100&&/\p{L}/u.test(text))candidates.push(item)
-    }
+    candidates.push({action:row.action,reason,choice:'auto'})
   }
-  if(automatic){
-    // Prefer different actions, then fill remaining spots in newest-first order.
-    for(const diverse of [true,false]){
-      for(const item of candidates){
-        if(picks.length>=3)break
-        if(item.choice||diverse&&picks.some(p=>p.action===item.action))continue
-        item.choice='auto'
-        picks.push(item)
-      }
-    }
+  for(const item of candidates){
+    if(!picks.some(p=>p.action===item.action))picks.push(item)
+    if(picks.length===3)return picks
   }
-  return [...picks.slice(0,3),...recent.filter(r=>!r.choice).slice(0,8)]
+  return [...picks,...candidates.filter(item=>!picks.includes(item))].slice(0,3)
 }
 
 let dismissed
@@ -37,16 +39,19 @@ export function renderBoard(message,rows,revision=message){
     notice.hidden=true
   }
   const board=document.getElementById('board')
-  const picks=rows.filter(r=>r.choice)
-  board.hidden=!picks.length
-  const list=board.querySelector('.notes')
-  list.replaceChildren()
-  function add(label,text){
-    const node=document.createElement('div')
-    const title=document.createElement('b')
-    title.textContent=label
-    node.append(title,document.createTextNode(text))
-    list.append(node)
-  }
-  for(const row of picks)add(row.choice==='featured'?'★ Featured':row.choice==='auto'?'Garden pick':'Owner pick','“'+row.reason+'”')
+  const key=JSON.stringify(rows)
+  if(board.dataset.key===key)return
+  board.dataset.key=key
+  board.replaceChildren()
+  // Use different vertical lanes so two quotes cannot occupy the same spot.
+  const first=Math.random()<.5?'left':'right'
+  rows.slice(0,3).forEach((row,i)=>{
+    const quote=document.createElement('span')
+    quote.textContent='“'+row.reason+'”'
+    quote.title=row.reason
+    quote.style[i===1?(first==='left'?'right':'left'):first]=Math.random()*8+'%'
+    quote.style.top=(i*35+Math.random()*6)+'%'
+    quote.style.animationDelay=-Math.random()*6+'s'
+    board.append(quote)
+  })
 }

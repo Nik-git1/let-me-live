@@ -66,10 +66,6 @@ export function resolve(base, counts) {
   return {p,total,outcome:changes.join(' · ') || 'No change · rested'}
 }
 
-export function remark(p,round) {
-  return p.dead?'Cause of death? Democracy.':p.water>76?'Do I look like a fish?':p.water<35?'I could drink a cloud.':exposure(p)>78?'Am I being interrogated?':p.food>65?'Easy on the protein shakes.':exposure(p)<35?'Who turned off the sky?':p.growth>=90?'I made you a flower!':['I’m rooting for us.','No pressure. Just my life.','Please vote responsibly.','Look, new leaves!'][round%4]
-}
-
 // Stored checkpoints are immutable. New optional fields inherit seed defaults.
 export function nextRound(row,counts) {
   const {p,outcome,total}=resolve(row.state,counts)

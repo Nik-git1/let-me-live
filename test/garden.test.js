@@ -63,22 +63,18 @@ test('fresh garden keeps the vote on reload and rejects duplicates',async t=>{
   assert.deepEqual(data.counts,{left:1})
 })
 
-import {moderate,restart} from '../server/owner.js'
+import {restart} from '../server/owner.js'
 import {comments} from '../server/comments.js'
 
-test('owner picks stay per pot, hide only text and archive on reset',async t=>{
+test('automatic picks stay per pot, hide only text and archive on reset',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   sql.exec(`INSERT INTO votes VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry'),
     (2,0,'c','wait','wait'),(1,0,'d','feed',''),(1,0,'e','wait','quiet')`)
-  sql.exec(moderate(1,'featured'))
-  sql.exec(moderate(2,'featured'))
-  sql.exec(moderate(3,'featured'))
-  sql.exec(moderate(1,'top'))
-  sql.exec(moderate(5,'hidden'))
+  // Retain moderation from the previous version without promoting old pins.
+  sql.exec("INSERT INTO comment_choices VALUES(1,0,'e','hidden'),(1,0,'a','featured')")
   assert.deepEqual((await comments(DB,1,0)).map(r=>r.reason),['hungry','dry'])
-  assert.equal((await comments(DB,2,0))[0].choice,'featured')
-  sql.exec(moderate(1,'clear'))
+  assert.equal((await comments(DB,2,0))[0].choice,'auto')
   assert.equal((await comments(DB,1,1)).length,0)
   sql.exec(settings('threshold 4'))
   const request=()=>worker.fetch(new Request('https://example.org/api/plant'),{DB}).then(r=>r.json())
@@ -106,12 +102,15 @@ test('announcement and filtered automatic picks respect owner controls',async t=
   assert.equal(data.message,note)
   assert.deepEqual(data.reasons.map(r=>r.reason),['Feed the plant','Time to rest','water please'])
   assert.ok(data.reasons.every(r=>r.choice==='auto'))
-  sql.exec(settings('auto off'))
+  sql.exec(settings('plant Let me grow!'))
   sql.exec(settings('unannounce'))
-  sql.exec(moderate(4,'featured'))
   const manual=await get()
   assert.equal(manual.message,'')
-  assert.deepEqual(manual.reasons.filter(r=>r.choice).map(r=>r.reason),['Time to rest'])
+  assert.equal(manual.voice,'Let me grow!')
+  assert.deepEqual(manual.reasons,data.reasons)
+  sql.exec(settings('plant auto'))
+  assert.equal((await get()).voice,'')
+  assert.throws(()=>settings('plant '+'x'.repeat(81)))
   assert.throws(()=>settings('announce '+'x'.repeat(161)))
 })
 
@@ -154,13 +153,12 @@ test('cached picks expire, recent list stays short and moderation invalidates it
   assert.deepEqual(await comments(DB,1,0),[])
   sql.exec('UPDATE round_comments SET expires=0')
   const list=await comments(DB,1,0)
-  assert.equal(list.length,8)
+  assert.equal(list.length,3)
   assert.equal(list[0].reason,'Garden note 30')
-  assert.equal(list.at(-1).reason,'Garden note 23')
-  sql.exec(moderate(30,'hidden'))
+  assert.equal(list.at(-1).reason,'Garden note 28')
+  sql.exec("INSERT INTO comment_choices VALUES(1,0,'30','hidden')")
   assert.ok(!(await comments(DB,1,0)).some(r=>r.reason==='Garden note 30'))
-  sql.exec(moderate(2,'featured'))
-  assert.equal((await comments(DB,1,0))[0].reason,'Garden note 2')
+  assert.equal((await comments(DB,1,0))[0].reason,'Garden note 29')
   assert.deepEqual(await comments(DB,1,1),[])
   assert.deepEqual(await comments(DB,2,0),[])
 })
@@ -175,4 +173,24 @@ test('short garden notes can be picked and an owner refresh replaces an empty sn
   const picks=(await comments(DB,1,0)).filter(r=>r.choice)
   assert.deepEqual(picks,[{action:'water',reason:'aise hi',choice:'auto'}])
   assert.equal(sql.prepare('SELECT count(*) n FROM votes').get().n,3)
+})
+
+import {cleanComment,selectComments} from '../public/picks.js'
+import {remark,messages} from '../public/messages.js'
+
+test('filters abusive English, Hindi and Hinglish including disguised text',()=>{
+  for(const text of ['f u c k','sh!t','b1tch','kill yourself','chutiya','bhenchod','madarchod',
+    'b h o s d i','गांड','मादरचोद','चूति​या','मर जा','www.example.com']){
+    assert.equal(cleanComment(text),'',text)
+    assert.deepEqual(selectComments([{action:'feed',reason:text}]),[])
+  }
+  for(const text of ['aise hi','पानी दो','थोड़ी धूप चाहिए','A little water!','Let it grow 🌱'])
+    assert.equal(cleanComment(text),text)
+})
+
+test('plant message follows condition until overridden',()=>{
+  assert.equal(remark(seed,0),messages.happy[0])
+  assert.equal(remark({...seed,water:5},1),messages.thirsty[1])
+  assert.equal(remark({...seed,dead:true},0),messages.dead[0])
+  assert.equal(remark(seed,0,'Hey there'),'Hey there')
 })

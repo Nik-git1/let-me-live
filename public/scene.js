@@ -1,10 +1,12 @@
-const c=document.querySelector('canvas').getContext('2d')
+export const draw=makeDraw(document.querySelector('canvas'))
 export function showLight(p){
   document.getElementById('wall').style.setProperty('--beam',p.light/100)
   const degrees=n=>Math.round(n)+'°'
   document.getElementById('tilt').textContent='Lean '+degrees(p.lean)+' → '+degrees(p.angle)
 }
 
+export function makeDraw(canvas){
+const c=canvas.getContext("2d")
 function gradient(x,y,X,Y,...colors){
   const g=c.createLinearGradient(x,y,X,Y)
   colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
@@ -43,7 +45,7 @@ function leaf(x,y,side,size,angle,p){
   }
   c.restore()
 }
-export function draw(p,t,action){
+return function draw(p,t,action){
   c.setTransform(2,0,0,2,0,0)
   c.clearRect(0,0,420,480)
   c.save()
@@ -87,4 +89,5 @@ export function draw(p,t,action){
   if(action==='water'||action==='fertilize')for(let i=0;i<18;i++)
     oval(Math.sin(i*47)*54,-95+(t*68+i*13)%95,2,3,action==='water'?'#6eaccb':'#bc8545')
   c.restore()
+}
 }
