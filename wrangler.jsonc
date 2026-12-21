@@ -6,11 +6,11 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "garden",
-    "database_id": "00000000-0000-0000-0000-000000000000"
+    "database_id": "319a01d8-635e-44da-95dd-1dce9db668cd"
   }],
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG6IUDDtbEM1yKdO",
     "VAPID_PUBLIC": "",
     "CONTACT": "mailto:replace@example.com"
   }
