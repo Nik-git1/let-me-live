@@ -6,7 +6,7 @@ Open Terminal on your Mac and run these two lines.
     npm run owner -- --remote
 
 Check for “LIVE garden”. For local testing use `npm run db:migrate` and then
-`npm run owner` without the remote flag. The new menu needs migration 0007.
+`npm run owner` without the remote flag. Reset works on migration 0006. Plant messages need 0007.
 To preview offline, open simulator.html and click Owner.
 
 ## Choose a number and press Return
@@ -21,10 +21,17 @@ The automatic lines live in public/messages.js.
 Type a notice of up to 160 characters. It appears in a separate banner above
 the garden. Type `clear` to remove it. Players can dismiss the current notice.
 
-**3 · Reset both plants**
-Only use this for a fresh game. Type `RESET BOTH` to archive both plants,
-votes and picks. Anything else cancels. Save the printed archive IDs.
-The next visit starts Pip on Day 1. Messages and vote settings stay in place.
+**3 · Wipe the entire garden**
+
+This permanently removes both plants, all votes, comments, growth history,
+old archives, cached totals, reminders, announcements and plant overrides.
+Automatic messages and the default vote threshold of 5 return. There is no
+in-game undo. The database, table structure and Cloudflare configuration stay.
+
+Close game tabs first. Choose 3, then type `WIPE LIVE GARDEN` for production
+or `WIPE LOCAL GARDEN` for local testing. Any other answer cancels.
+The first person to open the game starts Day 1. Opening it yourself starts
+the clock too. Reload any old tabs before voting.
 
 Press Return on an empty message to cancel. Type `quit` to exit.
 Reload the game after a change or wait for the next five-minute check.

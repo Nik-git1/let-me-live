@@ -66,7 +66,7 @@ test('fresh garden keeps the vote on reload and rejects duplicates',async t=>{
 import {restart} from '../server/owner.js'
 import {comments} from '../server/comments.js'
 
-test('automatic picks stay per pot, hide only text and archive on reset',async t=>{
+test('automatic picks stay per pot, hide only text and reset wipes all garden data',async t=>{
   const {sql,DB}=database(t)
   for(const migration of migrations)sql.exec(migration)
   sql.exec(`INSERT INTO votes VALUES(1,0,'a','water','dry'),(1,0,'b','feed','hungry'),
@@ -79,14 +79,22 @@ test('automatic picks stay per pot, hide only text and archive on reset',async t
   sql.exec(settings('threshold 4'))
   const request=()=>worker.fetch(new Request('https://example.org/api/plant'),{DB}).then(r=>r.json())
   assert.equal((await request()).counts.wait,1)
-  sql.exec(restart(100))
+  sql.exec("INSERT INTO reminders VALUES('old',42); INSERT INTO votes VALUES(-101,0,'old','wait','archive')")
+  sql.exec("INSERT INTO checkpoints SELECT -101,round,start,state,outcome,result FROM checkpoints WHERE plant=1")
+  sql.exec(settings('announce Old message'))
+  sql.exec(settings('plant Old voice'))
+  sql.exec(restart())
+  for(const table of ['votes','checkpoints','comment_choices','round_counts','round_comments','reminders'])
+    assert.equal(sql.prepare('SELECT COUNT(*) n FROM '+table).get().n,0,table)
+  assert.equal(sql.prepare('SELECT threshold FROM notice').get().threshold,5)
   const fresh=await request()
   assert.deepEqual(fresh.counts,{})
   assert.equal(fresh.round,0)
   assert.equal(fresh.second,false)
   assert.deepEqual(fresh.reasons,[])
-  assert.equal(sql.prepare('SELECT COUNT(*) n FROM votes WHERE plant<0').get().n,5)
-  assert.equal(sql.prepare('SELECT COUNT(*) n FROM checkpoints WHERE plant=-101').get().n,1)
+  assert.equal(fresh.message,'')
+  assert.equal(fresh.voice,'')
+  assert.deepEqual(fresh.state,seed)
 })
 
 import {settings} from '../server/owner.js'

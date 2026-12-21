@@ -20,11 +20,11 @@ const menu=createInterface({input:process.stdin,output:process.stdout})
 try{
   let notice
   while(true){
-    if(!notice)[notice]=execute('SELECT message,voice,threshold FROM notice WHERE id=1')
+    if(!notice)[notice]=execute('SELECT * FROM notice WHERE id=1')
     console.log('\n'+(target==='--remote'?'LIVE garden':'Local garden'))
-    console.log('1  Plant message       ',notice.voice||'Automatic')
+    console.log('1  Plant message       ','voice' in notice?(notice.voice||'Automatic'):'Available after migration 0007')
     console.log('2  Owner announcement  ',notice.message||'None')
-    console.log('3  Reset both plants')
+    console.log('3  Wipe entire garden permanently')
     let input=(await menu.question('Choose 1–3, help or quit > ')).trim()
     if(input==='quit')break
     if(input==='help'){console.log(guide);continue}
@@ -37,12 +37,16 @@ try{
       input=plant?'plant '+text:text==='clear'?'unannounce':'announce '+text
     }
     if(input==='reset'||input==='3'){
-      const confirm=await menu.question('Archive BOTH plants and all votes? Type RESET BOTH to confirm > ')
-      if(confirm!=='RESET BOTH'){console.log('Cancelled.');continue}
-      const stamp=Date.now()
-      execute(restart(stamp))
-      console.log('Archived under',-stamp-1,-stamp-2)
+      console.log('This deletes both plants, votes, comments, history, archives, reminders and owner settings.')
+      const phrase=target==='--remote'?'WIPE LIVE GARDEN':'WIPE LOCAL GARDEN'
+      const confirm=await menu.question('No undo. Type '+phrase+' to confirm > ')
+      if(confirm!==phrase){console.log('Cancelled.');continue}
+      execute(restart())
+      console.log('Garden cleared. The next visit starts Day 1. Reload all open game tabs.')
     }else{
+      if(input.startsWith('plant ')&&!('voice' in notice)){
+        console.log('Plant messages require migration 0007.');continue
+      }
       let sql
       try{sql=settings(input)}catch(e){console.log(e.message);continue}
       execute(sql)

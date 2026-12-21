@@ -1,9 +1,13 @@
 // Only run locally via the authenticated Wrangler CLI. Never import into the Worker.
-// Archive both pots under unused negative IDs. Keep every vote and checkpoint.
-export function restart(stamp){
-  if(!Number.isSafeInteger(stamp)||stamp<=0)throw Error('Invalid archive ID')
-  return ['round_comments','round_counts','comment_choices','votes','checkpoints'].map(table=>
-    `UPDATE ${table} SET plant=-${stamp}-plant WHERE plant IN (1,2);`).join('\n')
+// Clear the entire game, including legacy negative plant IDs. Keep schema and migrations.
+export function restart(){
+  return `DELETE FROM comment_choices;
+    DELETE FROM round_comments;
+    DELETE FROM round_counts;
+    DELETE FROM reminders;
+    DELETE FROM votes;
+    DELETE FROM checkpoints;
+    INSERT OR REPLACE INTO notice(id) VALUES(1);`
 }
 
 export function settings(command){
